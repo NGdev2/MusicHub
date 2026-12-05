@@ -3,6 +3,11 @@
 Android audio player — Kotlin, Compose, Media3, NewPipeExtractor, Room, WorkManager and DataStore.
 Original scope and approved extensions: [REQUIREMENTS.md](REQUIREMENTS.md).
 
+## Version 0.2.9
+
+- Retains the exact 2823 × 5016 maximum-quality WebP. The dark-theme wallpaper is decoded on a background dispatcher to the current window's pixel dimensions, using center-crop at decode time on Android 9+ and sampled decoding plus a final crop on Android 8/8.1. The output is never enlarged beyond the source and is limited to 4096 pixels per side. One Compose state reuses the result across tabs; a keyboard does not change modern window bounds.
+- At a 1344 × 2992 window the final bitmap is approximately 15.34 MiB for 32-bit pixels instead of 54.02 MiB. This excludes temporary codec allocations and graphics overhead. Actual bitmap dimensions and byte count are recorded as wallpaper.decoded in local diagnostic logs. The original file, light theme and offline behavior are unchanged.
+
 ## Version 0.2.8
 
 - Replaced the previous dark-theme wallpaper with the user-selected maximum-quality 2823 × 5016 WebP (378,182 bytes), preserving the exact file and existing theme behavior. The single bundled resource remains offline and is reused across all screens. A full-size 32-bit decoded bitmap can occupy approximately 54 MiB; device memory and rendering limits still require verification.

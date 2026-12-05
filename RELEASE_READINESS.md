@@ -1,6 +1,17 @@
-# Release readiness — 0.2.8
+# Release readiness — 0.2.9
 
-Status: MAXIMUM-QUALITY WALLPAPER REPLACED / LOCAL REGRESSIONS VERIFIED / ANDROID UI ACCEPTANCE PENDING.
+Status: WINDOW-SIZED WALLPAPER DECODING IMPLEMENTED / LOCAL REGRESSIONS VERIFIED / ANDROID RENDERING AND MEMORY ACCEPTANCE PENDING.
+
+## v0.2.9 checks
+
+- 6/6 new Kotlin JVM test methods executed locally: exact phone dimensions and pixel-byte estimate, smaller windows, landscape, source/4096-pixel bounds, legacy sample selection, and 5,000 deterministic randomized image/window combinations. Exact production and annotated test source blob hashes match the locally tested files (1949fd363c6706c8630f83d16e2799d3df1c0721, 11f6922fd01dbe882ee16f71db1bb6a2a77f7761; test annotations removed only for the local standalone runner). Previous 53/53 JVM regression methods rerun; total 59/59. Simulated installer tests 32/32 and Bash syntax PASS.
+- Decoded the original 2823 × 5016 RGB WebP with Pillow, verified its unchanged size (378,182 bytes) and Git blob SHA ed0a97bb5cb2ad3f48e867a676926055da2b8e35. No asset recompression or new dependency.
+- Checked ImageDecoder.setTargetSize/setCrop (API 28+), WindowManager.currentWindowMetrics (API 30+) and BitmapFactory sampling against official Android documentation. The shared theme now holds a background-decoded ImageBitmap keyed by window pixel size and resources, not tab or playback state. Modern window bounds exclude IME resizing effects; older configurations use dp/density. Errors leave the theme's plain background and generate a diagnostic event.
+- Added real Android instrumentation tests for bundled-image output dimensions and the legacy decoder in portrait and landscape. These are authored but not executed here. Android SDK/Gradle/device unavailable; full APK build, actual decoding, UI and resource profiling remain unverified. No GitHub Actions run.
+- Calculated final bitmap at 1344 × 2992: 16,084,992 bytes (15.34 MiB), compared with 56,640,672 bytes (54.02 MiB) at full source size, about 71.6% less for 32-bit pixel storage. This is not a measurement of total process or GPU memory. Decoder intermediate allocations can exceed the final size, especially with the API 26/27 fallback and large windows; replacement bitmaps may briefly overlap during resizing. Final longest side capped at 4096 and never upscaled past source. The chosen source and normal phone visual resolution are retained.
+- Device acceptance: switch tabs, type a search, rotate/resize, change light/dark theme, inspect wallpaper.decoded events (windowWidth/windowHeight/width/height/pixelBytes) in exported logs; compare rendered crop and measure actual memory with Android tooling.
+
+## Previous baseline (0.2.8)
 
 ## v0.2.8 checks
 
