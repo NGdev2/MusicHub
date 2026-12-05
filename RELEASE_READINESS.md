@@ -1,6 +1,15 @@
-# Release readiness — 0.2.9
+# Release readiness — 0.2.10
 
-Status: WINDOW-SIZED WALLPAPER DECODING IMPLEMENTED / LOCAL REGRESSIONS VERIFIED / ANDROID RENDERING AND MEMORY ACCEPTANCE PENDING.
+Status: TRANSIENT BUFFERING INDICATOR SUPPRESSED / LOCAL REGRESSIONS VERIFIED / ANDROID UI ACCEPTANCE PENDING.
+
+## v0.2.10 checks
+
+- Root cause in source: PlayerScreen rendered a LinearProgressIndicator directly whenever PlaybackUi.buffering matched Media3 STATE_BUFFERING. This state also covers local seeking and decoder preparation; it is not proof of network traffic. PlaybackService resolves an available valid saved file before online audio resolution.
+- The player now waits for continuous buffering (750 ms for saved, 350 ms for other tracks) before showing its indicator. The conditional composable is disposed when buffering ends or an error occurs; LaunchedEffect is cancelled when leaving the composition or changing track/source-saved status. Raw buffering, audio priority, seek commands, local resolution, saved/download diagnostics and playback controls are unchanged. No new dependencies.
+- 4/4 new coroutine JVM tests executed with the local Kotlin compiler: short saved seek and online buffering cancellation, sustained buffering after grace period and cancellation across tracks. Production and annotated test blob hashes verified against local files (4c6e3998aec195c25b24bf117aff25f85277b9eb, 32f3d29270397332ef93aeed8ee596591ac86857; annotations removed only in standalone harness). Previous six local compiled test suites rerun: 13/13, 8/8, 5/5, 16/16, 11/11 and 6/6 methods. Total 63/63. Simulated installer tests 32/32 and Bash syntax PASS.
+- Android SDK/Gradle and device unavailable: actual APK compilation and Compose rendering are not verified. Local coroutine tests do not establish seek latency or actual network use on a device. No GitHub Actions run. Acceptance: open a saved song with airplane mode enabled, seek repeatedly in both directions while playing and paused, verify no short indicator flash or layout shift, then compare an online song with prolonged buffering and verify that the indicator and errors remain visible when appropriate.
+
+## Previous baseline (0.2.9)
 
 ## v0.2.9 checks
 

@@ -15,6 +15,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import com.musichub.R
 import com.musichub.core.formatTime
+import com.musichub.core.revealBufferingIndicator
 import com.musichub.data.SavedTrack
 
 @Composable
@@ -51,10 +52,11 @@ fun PlayerScreen(state: PlaybackUi, controller: MediaController?, saved: Map<Str
         EmptyState("Выберите трек", "Найдите музыку или откройте медиатеку.", R.drawable.ic_wave)
         return
     }
+    val savedTrack = saved[track.id]
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 440.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Artwork(track, track.id in saved, Modifier.fillMaxWidth().aspectRatio(4f / 3f))
+            Artwork(track, savedTrack != null, Modifier.fillMaxWidth().aspectRatio(4f / 3f))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(track.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
                     maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -64,15 +66,26 @@ fun PlayerScreen(state: PlaybackUi, controller: MediaController?, saved: Map<Str
             }
             SeekControls(state, controller)
             PlaybackControls(state, controller)
-            if (state.buffering) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (state.buffering && !state.error) {
+                BufferingIndicator(track.id, savedTrack != null)
+            }
             if (state.error) Text("Не удалось воспроизвести трек. Нажмите воспроизведение для повтора.",
                 color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             key(track.id) {
-                SavePanel(track, saved[track.id], !state.buffering && state.playing, model)
+                SavePanel(track, savedTrack, !state.buffering && state.playing, model)
             }
             Spacer(Modifier.height(6.dp))
         }
     }
+}
+
+@Composable
+private fun BufferingIndicator(trackId: String, saved: Boolean) {
+    var visible by remember(trackId, saved) { mutableStateOf(false) }
+    LaunchedEffect(trackId, saved) {
+        revealBufferingIndicator(saved) { visible = true }
+    }
+    if (visible) LinearProgressIndicator(Modifier.fillMaxWidth())
 }
 
 @Composable

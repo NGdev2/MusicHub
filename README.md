@@ -3,6 +3,10 @@
 Android audio player — Kotlin, Compose, Media3, NewPipeExtractor, Room, WorkManager and DataStore.
 Original scope and approved extensions: [REQUIREMENTS.md](REQUIREMENTS.md).
 
+## Version 0.2.10
+
+- Suppresses brief playback-buffering indicator flashes after a seek: the progress bar appears only after continuous buffering for 750 ms for a saved track or 350 ms for an online track. It disappears when buffering ends, is cancelled on track changes, and remains available for prolonged buffering. The grace period is presentation-only; playback, seek commands, actual buffer state, download progress and errors are unchanged.
+
 ## Version 0.2.9
 
 - Retains the exact 2823 × 5016 maximum-quality WebP. The dark-theme wallpaper is decoded on a background dispatcher to the current window's pixel dimensions, using center-crop at decode time on Android 9+ and sampled decoding plus a final crop on Android 8/8.1. The output is never enlarged beyond the source and is limited to 4096 pixels per side. One Compose state reuses the result across tabs; a keyboard does not change modern window bounds.
