@@ -10,16 +10,24 @@ Enable developer options and USB debugging, connect the phone by USB and accept 
 ```sh
 git clone https://github.com/Trelamid/MusicHub.git
 cd MusicHub
-make run
+make plan
+make run OFFLINE=1
 ```
 
-On macOS (Intel/Apple silicon) and Linux x86-64, the script detects or downloads JDK 17 and Android command-line tools, verifies the SHA-256 checksums, installs SDK 36.1, build-tools 35.0.0 and ADB, then uses the pinned Gradle Wrapper to resolve dependencies, run JVM tests, build the debug APK, install it without deleting app data, and launch MusicHub. Requires Make, Bash, curl, unzip, tar and Python 3 for bootstrap. A working internet connection is required for initial dependency downloads. Accept Android SDK license prompts when asked.
+If the offline build reports missing components, run `make run` with internet access. On macOS (Intel/Apple silicon) and Linux x86-64, the bootstrap reuses JDK 17 and SDK packages from existing installations, including Unity Android Build Support and Android Studio, before downloading anything. It also checks Homebrew Java/Gradle and the Gradle 8.13 distribution cache (bin or all). A complete Unity SDK can be reused directly; missing packages from a partial Unity SDK are copied into the selected SDK without modifying the donor. Only missing SDK packages are requested from sdkmanager. Initial downloads are checksum-verified where the bootstrap downloads archives itself.
+
+`make plan` performs local inspection only; it shows paths, missing packages and whether a Gradle dependency cache exists. The exact missing Maven artifacts and download size cannot be determined just from the presence of that cache. `OFFLINE=1` rejects missing bootstrap components, bypasses the downloading Wrapper and disables Gradle dependency resolution over the network and automatic SDK/JDK provisioning. It also disables the optional live extraction test. It is not a network sandbox for arbitrary third-party build scripts.
+
+Requires Make, Bash, curl, unzip, tar and Python 3 for bootstrap (Python also detects the exact cached Gradle distribution). Accept Android SDK license prompts when asked. No Android Studio, NDK, emulator or system images are downloaded by this script.
 
 If you have already reviewed and accepted the Android SDK licenses, you may run `make run ACCEPT_ANDROID_LICENSES=1`. Select a particular authorized phone with `make run ANDROID_SERIAL=SERIAL`.
 
 | Command | Purpose |
 | --- | --- |
+| `make plan` | Inspect locally installed components and missing packages; no downloads |
 | `make` / `make run` | Bootstrap, test, assemble, install and launch on the device |
+| `make run OFFLINE=1` | Build and deploy only with existing SDK, JDK and Gradle dependencies |
+| `make install APK=/path/to/music.apk` | Install and launch an existing APK using ADB only; no build or downloads |
 | `make setup` | Install toolchain and initialize Gradle |
 | `make build` | Build debug APK |
 | `make test` | JVM tests |
@@ -28,7 +36,7 @@ If you have already reviewed and accepted the Android SDK licenses, you may run 
 | `make device-test` | Android instrumented tests on an authorized connected device |
 | `make live-test MUSICHUB_LIVE_QUERY="your query"` | Opt-in live YouTube search and audio metadata check |
 
-Use `ANDROID_HOME` to select an existing SDK; a conflicting `local.properties` SDK path is rejected. Linux ARM requires a compatible preinstalled Android SDK. The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+Use `ANDROID_HOME` to select an existing SDK; a conflicting `local.properties` SDK path is rejected for builds. Set `JAVA_HOME`, `GRADLE_HOME`, `UNITY_EDITOR_ROOT`, `UNITY_ANDROID_PLAYER`, or `ANDROID_STUDIO_HOME` to point to a nonstandard installation. The existing APK installer can use `ADB=/path/to/adb` or ADB on PATH, without a complete SDK. Linux ARM requires a compatible preinstalled Android SDK. The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 Device tests use generated silent WAV fixtures, not downloaded songs. They temporarily replace the playback queue, restore the previous queue in paused state and remove their own temporary saved tracks. Run on a development/test phone. For actual memory/energy analysis after playback, use Android Studio Profiler and Battery Historian or `adb shell dumpsys meminfo com.musichub` and `adb shell dumpsys batterystats --charged com.musichub`.
 
