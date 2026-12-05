@@ -1,6 +1,9 @@
+import hashlib
+import json
 import os
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -20,10 +23,11 @@ class AndroidScriptTest(unittest.TestCase):
         self.env = dict(os.environ, JAVA_HOME=str(self.jdk), ANDROID_HOME=str(self.sdk),
                         CALLS=str(self.log), DEVICES="phone\tdevice", STATE="device", START="Status: ok",
                         GRADLE_EXIT="0", INSTALL_EXIT="0")
-        for key in ("ANDROID_SERIAL", "ANDROID_SDK_ROOT", "ACCEPT_ANDROID_LICENSES"):
+        for key in ("ANDROID_SERIAL", "ANDROID_SDK_ROOT", "ACCEPT_ANDROID_LICENSES", "MUSICHUB_LIVE_QUERY"):
             self.env.pop(key, None)
         self.write(self.jdk / "release", 'JAVA_VERSION="17.0.19"\n')
         self.write(self.jdk / "bin/javac", "#!/bin/sh\nexit 0\n", True)
+        self.write(self.jdk / "bin/java", "#!/bin/sh\nexit 0\n", True)
         self.write(self.root / "gradlew", '#!/bin/sh\nprintf "gradle %s\\n" "$*" >> "$CALLS"\nexit "$GRADLE_EXIT"\n', True)
         self.adb_body = '''#!/bin/sh
 printf 'adb %s\\n' "$*" >> "$CALLS"
@@ -126,6 +130,55 @@ touch "$ANDROID_HOME/platforms/android-36.1/android.jar"
         mock = self.root / "bin"
         self.write(mock / "curl", '#!/bin/sh\nfor arg; do last="$arg"; done\nprintf bad > "$last"\n', True)
         message, log = self.run_make("setup", False, PATH=str(mock) + os.pathsep + self.env["PATH"])
+        self.assertIn("SHA-256 mismatch", message)
+        self.assertEqual(log, "")
+
+    def test_live_test_is_explicit(self):
+        message, log = self.run_make("live-test", False)
+        self.assertIn("Set MUSICHUB_LIVE_QUERY", message)
+        self.assertEqual(log, "")
+
+    def test_live_test_forces_execution(self):
+        _, log = self.run_make("live-test", MUSICHUB_LIVE_QUERY="fixture")
+        self.assertEqual(log, "gradle :extractor:test --tests com.musichub.extractor.LiveExtractionTest --rerun-tasks\n")
+
+    def prepare_jdk_download(self, bad_checksum=False):
+        mock = self.root / "bin"
+        archive = self.root / "jdk.tar.gz"
+        with tarfile.open(archive, "w:gz") as tar:
+            tar.add(self.jdk, arcname="temurin-17")
+        checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
+        metadata = self.root / "assets.json"
+        metadata.write_text(json.dumps([{"binary": {"package": {
+            "link": "https://example.test/jdk.tar.gz", "checksum": "0" * 64 if bad_checksum else checksum
+        }}}]))
+        self.write(mock / "uname", '#!/bin/sh\ncase "$1" in -s) echo Linux ;; -m) echo x86_64 ;; esac\n', True)
+        self.write(mock / "java", '#!/bin/sh\necho "    java.home = /nonexistent" >&2\n', True)
+        self.write(mock / "curl", '''#!/bin/sh
+for arg; do
+    case "$arg" in https://*) url="$arg" ;; esac
+    last="$arg"
+done
+case "$url" in
+    https://api.adoptium.net/*) cp "$METADATA" "$last" ;;
+    https://example.test/*) cp "$ARCHIVE" "$last" ;;
+    *) exit 1 ;;
+esac
+''', True)
+        return dict(JAVA_HOME="/nonexistent", XDG_CACHE_HOME=str(self.root / "cache"),
+                    PATH=str(mock) + os.pathsep + self.env["PATH"], METADATA=str(metadata), ARCHIVE=str(archive))
+
+    def test_jdk_install_and_reuse(self):
+        env = self.prepare_jdk_download()
+        _, log = self.run_make("setup", **env)
+        self.assertEqual(log, "gradle --version\n")
+        self.assertTrue((self.root / "cache/musichub/jdk17-linux-x64/bin/java").is_file())
+        Path(env["ARCHIVE"]).unlink()
+        _, log = self.run_make("setup", **env)
+        self.assertEqual(log, "gradle --version\ngradle --version\n")
+
+    def test_jdk_checksum_mismatch(self):
+        message, log = self.run_make("setup", False, **self.prepare_jdk_download(bad_checksum=True))
         self.assertIn("SHA-256 mismatch", message)
         self.assertEqual(log, "")
 

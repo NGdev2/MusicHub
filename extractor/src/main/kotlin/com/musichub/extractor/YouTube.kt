@@ -2,6 +2,7 @@ package com.musichub.extractor
 
 import com.musichub.core.AudioSource
 import com.musichub.core.Track
+import com.musichub.core.directAudioSource
 import com.musichub.core.isTrackId
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -11,7 +12,7 @@ import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.search.SearchExtractor
-import org.schabi.newpipe.extractor.search.SearchInfo
+import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.io.IOException
@@ -33,9 +34,10 @@ object YouTube {
 
     fun search(query: String): List<Track> {
         if (query.isBlank()) return emptyList()
-        val extractor = ServiceList.YouTube.getSearchExtractor(query.trim(), listOf("videos"), "")
         val items = try {
-            SearchInfo.getInfo(extractor).relatedItems
+            val extractor = ServiceList.YouTube.getSearchExtractor(query.trim(), listOf("videos"), "")
+            extractor.fetchPage()
+            extractor.initialPage.items
         } catch (_: SearchExtractor.NothingFoundException) {
             return emptyList()
         }
@@ -60,13 +62,8 @@ object YouTube {
     private fun resolve(id: String): AudioSource {
         val extractor = ServiceList.YouTube.getStreamExtractor("https://www.youtube.com/watch?v=" + id)
         extractor.fetchPage()
-        val stream = extractor.audioStreams.asSequence()
-            .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.content.startsWith("https://") }
-            .maxByOrNull { it.averageBitrate }
+        return selectDirectAudio(extractor.audioStreams)
             ?: throw IOException("No direct audio stream available")
-        val size = stream.content.substringAfter('?', "").split('&')
-            .firstOrNull { it.startsWith("clen=") }?.substringAfter('=')?.toLongOrNull()
-        return AudioSource(stream.content, size, stream.averageBitrate)
     }
 
     private class HttpDownloader(private val client: OkHttpClient) : Downloader() {
@@ -88,3 +85,8 @@ object YouTube {
         }
     }
 }
+
+internal fun selectDirectAudio(streams: List<AudioStream>): AudioSource? = streams.asSequence()
+    .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
+    .mapNotNull { directAudioSource(it.content, it.itagItem?.contentLength, it.averageBitrate) }
+    .maxByOrNull { it.bitrateKbps }

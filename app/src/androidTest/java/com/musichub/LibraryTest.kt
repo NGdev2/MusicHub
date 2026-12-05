@@ -1,0 +1,64 @@
+package com.musichub
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.musichub.core.Track
+import com.musichub.data.Library
+import com.musichub.data.MusicDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class LibraryTest {
+    @Test fun publishDeleteAndReconcile() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<MusicHubApp>()
+        val directory = File(app.cacheDir, "library-test-" + UUID.randomUUID())
+        val database = Room.inMemoryDatabaseBuilder(app, MusicDatabase::class.java).build()
+        val library = Library(directory, database.saved())
+        val first = Track("testtrack01", "First", "Test", 1_000)
+        val second = Track("testtrack02", "Second", "Test", 2_000)
+        try {
+            val bytes = ByteArray(4096) { it.toByte() }
+            val part = library.temporaryFile(first.id).apply { writeBytes(bytes) }
+            library.publish(first, part)
+            assertFalse(part.exists())
+            assertEquals(4096L, library.tracks.first().single().sizeBytes)
+            assertArrayEquals(bytes, withContext(Dispatchers.IO) {
+                library.localFile(first.id)!!.readBytes()
+            })
+
+            val duplicate = library.temporaryFile(first.id).apply { writeBytes(ByteArray(10)) }
+            try {
+                library.publish(first, duplicate)
+                assertEquals(4096L, library.tracks.first().single().sizeBytes)
+            } finally {
+                duplicate.delete()
+            }
+
+            library.publish(second, library.temporaryFile(second.id).apply { writeBytes(ByteArray(2048)) })
+            assertEquals(6144L, library.tracks.first().sumOf { it.sizeBytes })
+            library.remove(first.id)
+            assertFalse(library.file(first.id).exists())
+            assertEquals(2048L, library.tracks.first().single().sizeBytes)
+
+            library.file(second.id).writeBytes(byteArrayOf(1))
+            val orphan = library.file(first.id).apply { writeBytes(byteArrayOf(2)) }
+            library.reconcile()
+            assertTrue(library.tracks.first().isEmpty())
+            assertFalse(orphan.exists())
+            assertFalse(library.file(second.id).exists())
+        } finally {
+            database.close()
+            directory.deleteRecursively()
+        }
+        Unit
+    }
+}

@@ -129,8 +129,17 @@ class PlaybackService : MediaSessionService() {
         override fun onConnect(
             session: MediaSession, controller: MediaSession.ControllerInfo
         ): MediaSession.ConnectionResult =
-            if (controller.packageName == packageName || controller.isTrusted) super.onConnect(session, controller)
-            else MediaSession.ConnectionResult.reject()
+            when {
+                controller.packageName == packageName -> super.onConnect(session, controller)
+                !controller.isTrusted -> MediaSession.ConnectionResult.reject()
+                else -> MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                    .setAvailablePlayerCommands(
+                        MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
+                            .remove(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+                            .remove(Player.COMMAND_SET_MEDIA_ITEM)
+                            .build()
+                    ).build()
+            }
 
         override fun onAddMediaItems(
             session: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: List<MediaItem>

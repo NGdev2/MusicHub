@@ -54,7 +54,11 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 val type = connection.contentType.orEmpty().lowercase(java.util.Locale.ROOT)
                 if (type.startsWith("text/") || type.startsWith("video/") || type.contains("json"))
                     throw IOException("Unexpected response type")
-                val length = connection.contentLengthLong.takeIf { it > 0 } ?: source.sizeBytes
+                val reported = connection.contentLengthLong.takeIf { it > 0 }
+                val expected = source.sizeBytes
+                if (reported != null && expected != null && reported != expected)
+                    throw IOException("Audio length does not match stream metadata")
+                val length = expected ?: reported
                 var lastUpdate = 0L
                 connection.inputStream.use { input ->
                     FileOutputStream(part).use { output ->

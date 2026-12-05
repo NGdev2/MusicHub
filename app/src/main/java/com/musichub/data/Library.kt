@@ -51,8 +51,8 @@ abstract class MusicDatabase : RoomDatabase() {
     abstract fun saved(): SavedDao
 }
 
-class Library(context: Context, private val dao: SavedDao) {
-    private val directory = File(context.filesDir, "audio")
+class Library(private val directory: File, private val dao: SavedDao) {
+    constructor(context: Context, dao: SavedDao) : this(File(context.filesDir, "audio"), dao)
     private val mutations = Mutex()
     val tracks = dao.observe()
 

@@ -27,7 +27,7 @@ work=''
 trap 'if [[ -n "$work" ]]; then rm -rf -- "$work"; fi' EXIT
 
 is_jdk17() {
-    [[ -n "$1" && -x "$1/bin/javac" && -f "$1/release" ]] && grep -q '^JAVA_VERSION="17[."]' "$1/release"
+    [[ -n "$1" && -x "$1/bin/java" && -x "$1/bin/javac" && -f "$1/release" ]] && grep -q '^JAVA_VERSION="17[."]' "$1/release"
 }
 prepare_java() {
     local candidate="${JAVA_HOME:-}" url checksum
@@ -130,5 +130,9 @@ case "${1:-run}" in
         grep -q '^Status: ok' <<< "$result" || fail 'Activity did not start.'
         ;;
     device-test) select_device; ./gradlew :app:connectedDebugAndroidTest ;;
+    live-test)
+        [[ -n "${MUSICHUB_LIVE_QUERY:-}" ]] || fail 'Set MUSICHUB_LIVE_QUERY to a test query.'
+        ./gradlew :extractor:test --tests com.musichub.extractor.LiveExtractionTest --rerun-tasks
+        ;;
     *) fail 'Unknown target.' ;;
 esac

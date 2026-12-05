@@ -1,8 +1,8 @@
 .DEFAULT_GOAL := run
 .NOTPARALLEL:
-.PHONY: setup build test check run device-test tools-test
+.PHONY: setup build test check run device-test live-test tools-test
 
-setup build test check run device-test:
+setup build test check run device-test live-test:
 	@bash scripts/android.sh $@
 
 tools-test:
