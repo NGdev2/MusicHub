@@ -20,6 +20,7 @@ private val Context.playerData by preferencesDataStore("player")
 class PlayerStore(private val context: Context) {
     private val key = stringPreferencesKey("snapshot")
     private val updates = Channel<PlaybackState>(Channel.CONFLATED)
+    @Volatile private var latest: PlaybackState? = null
 
     init {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
@@ -33,10 +34,14 @@ class PlayerStore(private val context: Context) {
         }
     }
 
-    fun save(state: PlaybackState) { updates.trySend(state.normalized()) }
+    fun save(state: PlaybackState) {
+        val normalized = state.normalized()
+        latest = normalized
+        updates.trySend(normalized)
+    }
 
     suspend fun load(): PlaybackState = try {
-        context.playerData.data.first()[key]?.let(::decode) ?: PlaybackState()
+        latest ?: context.playerData.data.first()[key]?.let(::decode) ?: PlaybackState()
     } catch (error: java.io.IOException) {
         PlaybackState()
     } catch (error: org.json.JSONException) {

@@ -28,7 +28,8 @@ class TrackTest {
         assertEquals("0,0 МБ", formatBytes(0))
         assertEquals("4,2 МБ", formatBytes(4_404_019))
         assertEquals("1023,0 МБ", formatBytes(1023L * 1024 * 1024))
-        assertEquals("1,0 ГБ", formatBytes(1024L * 1024 * 1024))
+        assertEquals("1024,0 МБ", formatBytes(1024L * 1024 * 1024))
+        assertEquals("1,0 ГБ", formatBytes(1024L * 1024 * 1024, total = true))
     }
 
     @Test fun durations() {

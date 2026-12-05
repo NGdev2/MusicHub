@@ -2,9 +2,12 @@ package com.musichub.ui
 
 import android.Manifest
 import android.os.Build
+import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,9 +46,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -72,11 +81,25 @@ fun MusicHubScreen(controller: MediaController?, connectionFailed: Boolean, mode
     var playback by remember(controller) { mutableStateOf(PlaybackUi()) }
     val savedById = remember(saved) { saved.associateBy { it.id } }
 
-    LaunchedEffect(controller) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(controller, lifecycleOwner) {
         if (controller == null) return@LaunchedEffect
-        while (isActive) {
-            playback = controller.snapshot()
-            delay(250)
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val listener = object : Player.Listener {
+                override fun onEvents(player: Player, events: Player.Events) {
+                    playback = controller.snapshot()
+                }
+            }
+            controller.addListener(listener)
+            try {
+                playback = controller.snapshot()
+                while (isActive) {
+                    if (controller.isPlaying) playback = controller.snapshot()
+                    delay(250)
+                }
+            } finally {
+                controller.removeListener(listener)
+            }
         }
     }
     LaunchedEffect(message) {
@@ -114,12 +137,10 @@ fun MusicHubScreen(controller: MediaController?, connectionFailed: Boolean, mode
                     Tab.SEARCH -> SearchScreen(query, { query = it }, { model.search(query) }, search,
                         savedById, controller != null) { queue, index ->
                         controller?.playQueue(queue, index)
-                        tab = Tab.PLAYER
                     }
                     Tab.PLAYER -> PlayerScreen(playback, controller, savedById, model)
                     Tab.SAVED -> SavedScreen(saved, controller != null) { index ->
                         controller?.playQueue(saved.map { it.track() }, index)
-                        tab = Tab.PLAYER
                     }
                 }
             }
@@ -132,13 +153,15 @@ private fun SearchScreen(
     query: String, onQuery: (String) -> Unit, onSearch: () -> Unit, state: SearchState,
     saved: Map<String, SavedTrack>, enabled: Boolean, onPlay: (List<Track>, Int) -> Unit
 ) {
+    val focus = LocalFocusManager.current
+    val submit = { focus.clearFocus(); onSearch() }
     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(value = query, onValueChange = onQuery, modifier = Modifier.weight(1f),
             label = { Text("Поиск на YouTube") }, singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSearch() }))
+            keyboardActions = KeyboardActions(onSearch = { submit() }))
         Spacer(Modifier.width(8.dp))
-        Button(onClick = onSearch, enabled = query.isNotBlank()) { Text("Найти") }
+        Button(onClick = submit, enabled = query.isNotBlank()) { Text("Найти") }
     }
     when (state) {
         SearchState.Initial -> Empty("Введите название трека")
@@ -156,7 +179,7 @@ private fun SearchScreen(
 @Composable
 private fun SavedScreen(saved: List<SavedTrack>, enabled: Boolean, onPlay: (Int) -> Unit) {
     Text(
-        "Треков: " + saved.size + "  ·  " + formatBytes(saved.sumOf { it.sizeBytes }),
+        "Треков: " + saved.size + "  ·  " + formatBytes(saved.sumOf { it.sizeBytes }, total = true),
         Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium
     )
     if (saved.isEmpty()) Empty("Нет сохранённых треков")
@@ -211,10 +234,12 @@ private fun PlayerScreen(
         Empty("Выберите трек")
         return
     }
-    Column(Modifier.fillMaxWidth().padding(20.dp),
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(track.title, style = MaterialTheme.typography.headlineSmall)
-        Text(track.channel, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(track.title, style = MaterialTheme.typography.headlineSmall, maxLines = 4,
+            overflow = TextOverflow.Ellipsis)
+        Text(track.channel, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
+            overflow = TextOverflow.Ellipsis)
         var dragging by remember(track.id) { mutableStateOf<Float?>(null) }
         val fraction = dragging ?: if (state.duration > 0) state.position.toFloat() / state.duration else 0f
         Slider(value = fraction.coerceIn(0f, 1f), enabled = state.duration > 0,
@@ -262,9 +287,12 @@ private fun SaveButton(track: Track, saved: SavedTrack?, model: MusicViewModel) 
     LaunchedEffect(track.id, saved == null) {
         if (saved == null) estimate = model.estimatedBytes(track)
     }
+    val context = LocalContext.current
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val save: () -> Unit = {
-        if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         model.save(track)
     }
     when {

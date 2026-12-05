@@ -10,9 +10,9 @@ import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
+import org.schabi.newpipe.extractor.search.SearchExtractor
 import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
-import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -34,12 +34,16 @@ object YouTube {
     fun search(query: String): List<Track> {
         if (query.isBlank()) return emptyList()
         val extractor = ServiceList.YouTube.getSearchExtractor(query.trim(), listOf("videos"), "")
-        return SearchInfo.getInfo(extractor).relatedItems.filterIsInstance<StreamInfoItem>()
-            .mapNotNull { item ->
-                val id = ServiceList.YouTube.streamLHFactory.getId(item.url)
-                if (!isTrackId(id) || item.duration <= 0) null
-                else Track(id, item.name, item.uploaderName.orEmpty(), item.duration * 1000)
-            }.distinctBy { it.id }
+        val items = try {
+            SearchInfo.getInfo(extractor).relatedItems
+        } catch (_: SearchExtractor.NothingFoundException) {
+            return emptyList()
+        }
+        return items.filterIsInstance<StreamInfoItem>().mapNotNull { item ->
+            val id = runCatching { ServiceList.YouTube.streamLHFactory.getId(item.url) }.getOrNull()
+            if (id == null || !isTrackId(id) || item.duration <= 0) null
+            else Track(id, item.name.orEmpty(), item.uploaderName.orEmpty(), item.duration * 1000)
+        }.distinctBy { it.id }
     }
 
     fun audio(id: String): AudioSource {
@@ -54,8 +58,9 @@ object YouTube {
     fun invalidate(id: String) { sources.remove(id) }
 
     private fun resolve(id: String): AudioSource {
-        val info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=" + id)
-        val stream = info.audioStreams.asSequence()
+        val extractor = ServiceList.YouTube.getStreamExtractor("https://www.youtube.com/watch?v=" + id)
+        extractor.fetchPage()
+        val stream = extractor.audioStreams.asSequence()
             .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.content.startsWith("https://") }
             .maxByOrNull { it.averageBitrate }
             ?: throw IOException("No direct audio stream available")
@@ -67,8 +72,9 @@ object YouTube {
     private class HttpDownloader(private val client: OkHttpClient) : Downloader() {
         override fun execute(request: Request): Response {
             val method = request.httpMethod()
-            val body = request.dataToSend()?.toRequestBody()
-                ?: if (method in setOf("POST", "PUT", "PATCH")) ByteArray(0).toRequestBody() else null
+            val body = if (method == "GET" || method == "HEAD") null else
+                request.dataToSend()?.toRequestBody()
+                    ?: if (method in setOf("POST", "PUT", "PATCH")) ByteArray(0).toRequestBody() else null
             val builder = okhttp3.Request.Builder().url(request.url()).method(method, body)
                 .header("User-Agent", USER_AGENT)
             request.headers().forEach { (name, values) ->

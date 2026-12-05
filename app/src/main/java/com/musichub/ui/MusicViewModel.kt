@@ -60,7 +60,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun save(track: Track) = app.downloads.save(track)
 
     suspend fun estimatedBytes(track: Track): Long? = try {
-        withContext(Dispatchers.IO) { YouTube.audio(track.id).estimatedBytes(track.durationMs) }
+        withContext(Dispatchers.IO) {
+            app.library.localFile(track.id)?.length() ?: YouTube.audio(track.id).estimatedBytes(track.durationMs)
+        }
     } catch (error: CancellationException) {
         throw error
     } catch (error: Exception) {

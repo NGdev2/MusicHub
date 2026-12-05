@@ -28,9 +28,9 @@ fun estimateBytes(bitrateKbps: Int, durationMs: Long): Long? {
     return durationMs * bitrateKbps / 8
 }
 
-fun formatBytes(bytes: Long): String {
+fun formatBytes(bytes: Long, total: Boolean = false): String {
     val mb = bytes.coerceAtLeast(0) / (1024.0 * 1024.0)
-    return if (mb >= 1024) String.format(Locale.forLanguageTag("ru-RU"), "%.1f ГБ", mb / 1024)
+    return if (total && mb >= 1024) String.format(Locale.forLanguageTag("ru-RU"), "%.1f ГБ", mb / 1024)
     else String.format(Locale.forLanguageTag("ru-RU"), "%.1f МБ", mb)
 }
 

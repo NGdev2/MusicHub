@@ -22,7 +22,7 @@ data class PlaybackUi(
 
 fun MediaController.snapshot(): PlaybackUi {
     val track = currentMediaItem?.track()
-    val duration = duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: track?.durationMs ?: 0
+    val duration = this.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: track?.durationMs ?: 0
     return PlaybackUi(track, currentPosition.coerceIn(0, duration), duration,
         playWhenReady && playbackState != Player.STATE_ENDED,
         playbackState == Player.STATE_BUFFERING, hasPreviousMediaItem(), hasNextMediaItem(),

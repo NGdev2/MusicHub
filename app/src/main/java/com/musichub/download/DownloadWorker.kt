@@ -12,6 +12,8 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.musichub.R
 import com.musichub.core.Track
+import com.musichub.core.copyAudio
+import com.musichub.core.transferPercent
 import com.musichub.extractor.YouTube
 import com.musichub.musicHub
 import kotlinx.coroutines.CancellationException
@@ -49,24 +51,17 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             }
             try {
                 if (connection.responseCode != 200) throw IOException("HTTP " + connection.responseCode)
-                val type = connection.contentType.orEmpty()
+                val type = connection.contentType.orEmpty().lowercase(java.util.Locale.ROOT)
                 if (type.startsWith("text/") || type.startsWith("video/") || type.contains("json"))
                     throw IOException("Unexpected response type")
-                val length = connection.contentLengthLong.takeIf { it > 0 } ?: source.sizeBytes ?: -1
-                var copied = 0L
+                val length = connection.contentLengthLong.takeIf { it > 0 } ?: source.sizeBytes
                 var lastUpdate = 0L
                 connection.inputStream.use { input ->
                     FileOutputStream(part).use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            ensureActive()
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            output.write(buffer, 0, count)
-                            copied += count
+                        copyAudio(input, output, length, checkCancellation = { ensureActive() }) { copied ->
                             val now = android.os.SystemClock.elapsedRealtime()
                             if (now - lastUpdate >= 500) {
-                                val percent = if (length > 0) (copied.toDouble() / length * 100).toInt().coerceIn(0, 99) else -1
+                                val percent = transferPercent(copied, length) ?: -1
                                 setProgress(workDataOf("percent" to percent))
                                 setForeground(notification(track.title, percent))
                                 lastUpdate = now
@@ -76,7 +71,6 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     }
                 }
                 ensureActive()
-                if (copied == 0L || (length > 0 && copied != length)) throw IOException("Incomplete audio")
                 library.publish(track, part)
                 setProgress(workDataOf("percent" to 100))
                 Result.success()
@@ -86,6 +80,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
+            inputData.getString("id")?.let(YouTube::invalidate)
             android.util.Log.w("DownloadWorker", "Audio download failed", error)
             Result.failure(workDataOf("error" to "Не удалось сохранить трек"))
         } finally {

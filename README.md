@@ -4,10 +4,9 @@ Android audio player. Kotlin / Compose / Media3. The original scope is in [REQUI
 
 ## Build locally
 
-Requires JDK 17, Android SDK 36 and Gradle 8.13 (or a compatible Android Studio). Dependency versions are pinned in the Gradle scripts. The wrapper binary has not yet been generated; with Gradle installed:
+Requires JDK 17, Android SDK 36.1 and internet access for the initial Gradle dependency resolution. Gradle 8.13 is pinned with the official wrapper and the distribution SHA-256 checksum.
 
 ```sh
-gradle wrapper --gradle-version 8.13
 ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
 ```
 
@@ -23,4 +22,4 @@ Use content you are authorized to download. Review NewPipeExtractor's GPL-3.0 li
 
 ## Status
 
-First implementation. Android build, device integration and live YouTube playback have not yet been verified; see [RELEASE_READINESS.md](RELEASE_READINESS.md).
+Version 0.1.1. Android build, device integration and live YouTube playback have not yet been verified; see [RELEASE_READINESS.md](RELEASE_READINESS.md).
