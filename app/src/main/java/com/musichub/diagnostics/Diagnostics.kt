@@ -2,6 +2,7 @@ package com.musichub.diagnostics
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import com.musichub.core.RollingLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +24,8 @@ class Diagnostics(private val context: Context) {
                 store.append(event, numbers, labels, error)
             } catch (_: IOException) {
                 android.util.Log.w("MusicHub", "Cannot write diagnostics")
+            } catch (_: SecurityException) {
+                android.util.Log.w("MusicHub", "Cannot access diagnostics")
             }
         }
     }
@@ -30,7 +33,14 @@ class Diagnostics(private val context: Context) {
     suspend fun export(uri: Uri) = withContext(dispatcher) {
         val snapshot = store.snapshot()
         val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("Cannot open export")
-        output.use { it.write(snapshot) }
+        @Suppress("DEPRECATION")
+        val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+        val device = (Build.MANUFACTURER + " " + Build.MODEL).replace('\n', ' ').replace('\r', ' ').take(160)
+        val header = "MusicHub " + version + " | Android " + Build.VERSION.SDK_INT + " | " + device + "\n\n"
+        output.use {
+            it.write(header.toByteArray(Charsets.UTF_8))
+            it.write(snapshot)
+        }
     }
 
     suspend fun clear() = withContext(dispatcher) { store.clear() }

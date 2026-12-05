@@ -1,6 +1,21 @@
-# Release readiness — 0.1.3
+# Release readiness — 0.2.0
 
-Status: FIRST IMPLEMENTATION / LOCAL JVM AND TOOLING VERIFIED / ANDROID BUILD AND DEVICE TESTS PENDING.
+Status: SEVEN APPROVED EXTENSIONS IMPLEMENTED IN SOURCE / LOCAL REGRESSIONS VERIFIED / ANDROID BUILD AND DEVICE ACCEPTANCE PENDING.
+
+## v0.2.0 checks
+
+- 8/8 new Kotlin test methods executed with the local Kotlin compiler: transfer rate, ETA, throttling, unknown length/zero speed, monotonic samples, autosave gate, cover URL validation, bounded log rotation, privacy and concurrent writers. New production/test source blob hashes match the tested files.
+- 13/13 existing core Kotlin tests rerun successfully (local compiled harness); combined 21/21 core methods.
+- 32/32 Makefile/bootstrap/deployment unittest cases rerun successfully using isolated simulated SDK/ADB/Gradle tools; unchanged scripts match repository hashes.
+- DownloadReport phase timing, percentages and field round-trip checked by compiling the exact production source with minimal Android/WorkManager API stubs (10 assertions). This is not a real WorkManager integration test.
+- Static resource graph: all 15 referenced drawable IDs resolve; 20 new resource XML files passed a basic opening/closing tag structure check (not AAPT2 validation).
+- Media3 1.9.4 OkHttpDataSource Factory constructor, setUserAgent method and upstream OkHttp 4.12.0 pin verified in upstream source. No major library upgrades.
+- Added real Android instrumentation tests for SettingsStore defaults/persistence, DownloadReport WorkManager Data round-trip, and Library cover persistence/removal/reconciliation. These have not been compiled or run here.
+- No database schema change or destructive migration. Existing saved audio stays intact. Only artwork for the current track is fetched; saved artwork is stored alongside audio, with a bounded in-memory cache and placeholder.
+- Default dark theme retains existing behavior; system theme is optional. Autosave starts on actual playback, defaults off, uses unique WorkManager jobs. Download rate/ETA are estimates; a faster server response cannot be guaranteed.
+- Network probe still fails DNS resolution for Maven Central; Android SDK, Gradle and ADB unavailable. Actual APK compilation, Android lint, device UI/launcher rendering, live YouTube downloads and device profiling remain pending. No GitHub Actions used.
+
+## Previous baseline (0.1.3)
 
 ## Verified in the local execution environment
 
@@ -14,6 +29,8 @@ Status: FIRST IMPLEMENTATION / LOCAL JVM AND TOOLING VERIFIED / ANDROID BUILD AN
 The 13 core Kotlin test methods were rerun successfully (existing local compiled harness; no Kotlin source changes in this iteration). Bash syntax and Python compilation checked. Android SDK and actual macOS/phone integration remain unavailable here. The discovery script targets macOS/Linux; test fixtures simulate macOS Unity directory layout under Linux. No Android build or APK generated in this iteration.
 
 ## Pending
+
+Run `make check`, `make run`, and `make device-test` on the Mac/phone. Verify light/dark theme, app icon, player cover online/offline, default-off autosave across foreground/background track transitions, successful and failed downloads with metrics, TXT export/clear, and upgrading an existing library without loss. Real download speeds and rendering are not yet measured.
 
 | Area | Test |
 | --- | --- |

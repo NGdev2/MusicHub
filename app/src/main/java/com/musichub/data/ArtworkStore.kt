@@ -28,14 +28,21 @@ class ArtworkStore(private val library: Library, private val diagnostics: Diagno
         try {
             mutex.withLock {
                 val local = library.coverFile(id)
-                val bytes = local.takeIf { it.isFile && it.length() in 1..MAX_BYTES.toLong() }?.readBytes()
-                    ?: cache.get(id) ?: download(id)
+                var bytes = local.takeIf { it.isFile && it.length() in 1..MAX_BYTES.toLong() }
+                    ?.let { runCatching { it.readBytes() }.getOrNull() } ?: cache.get(id)
+                var bitmap = bytes?.let(::decode)
+                if (bitmap == null) {
+                    local.delete()
+                    cache.remove(id)
+                    bytes = download(id)
+                    bitmap = decode(bytes) ?: throw IOException("Invalid artwork image")
+                }
                 ensureActive()
-                val bitmap = decode(bytes) ?: return@withLock null
-                cache.put(id, bytes)
+                val encoded = checkNotNull(bytes)
+                cache.put(id, encoded)
                 if (!local.isFile && library.localFile(id) != null) {
                     try {
-                        library.saveCover(id, bytes)
+                        library.saveCover(id, encoded)
                     } catch (error: IOException) {
                         diagnostics.log("artwork.persist.failed", error = error)
                     }

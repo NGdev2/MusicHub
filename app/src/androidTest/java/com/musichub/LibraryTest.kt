@@ -31,6 +31,12 @@ class LibraryTest {
             library.publish(first, part)
             assertFalse(part.exists())
             assertEquals(4096L, library.tracks.first().single().sizeBytes)
+            val cover = byteArrayOf(1, 2, 3, 4)
+            library.saveCover(first.id, cover)
+            library.saveCover(first.id, byteArrayOf(9))
+            assertArrayEquals(cover, library.coverFile(first.id).readBytes())
+            library.saveCover(second.id, cover)
+            assertFalse(library.coverFile(second.id).exists())
             assertArrayEquals(bytes, withContext(Dispatchers.IO) {
                 library.localFile(first.id)!!.readBytes()
             })
@@ -47,14 +53,18 @@ class LibraryTest {
             assertEquals(6144L, library.tracks.first().sumOf { it.sizeBytes })
             library.remove(first.id)
             assertFalse(library.file(first.id).exists())
+            assertFalse(library.coverFile(first.id).exists())
             assertEquals(2048L, library.tracks.first().single().sizeBytes)
 
+            library.saveCover(second.id, cover)
+            assertTrue(library.coverFile(second.id).isFile)
             library.file(second.id).writeBytes(byteArrayOf(1))
             val orphan = library.file(first.id).apply { writeBytes(byteArrayOf(2)) }
             library.reconcile()
             assertTrue(library.tracks.first().isEmpty())
             assertFalse(orphan.exists())
             assertFalse(library.file(second.id).exists())
+            assertFalse(library.coverFile(second.id).exists())
         } finally {
             database.close()
             directory.deleteRecursively()

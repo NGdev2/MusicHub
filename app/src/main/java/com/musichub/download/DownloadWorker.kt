@@ -49,6 +49,10 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             if (app.library.localFile(track.id) != null) return@withContext Result.success()
 
             report = DownloadReport(phase = DownloadPhase.RESOLVING, phaseAt = now())
+            val queuedAt = inputData.getLong("queuedAt", System.currentTimeMillis())
+            log("download.started", extra = mapOf(
+                "queueMs" to (System.currentTimeMillis() - queuedAt).coerceAtLeast(0),
+                "attempt" to runAttemptCount.toLong()))
             manager.createNotificationChannel(NotificationChannel("downloads", "Загрузки", NotificationManager.IMPORTANCE_LOW))
             setForeground(foreground(track.title))
             var attempt = 0

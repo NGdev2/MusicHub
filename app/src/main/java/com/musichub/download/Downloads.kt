@@ -1,6 +1,7 @@
 package com.musichub.download
 
 import android.content.Context
+import androidx.core.content.ContextCompat
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -18,14 +19,22 @@ class Downloads(private val context: Context) {
     fun observe(id: String): Flow<List<WorkInfo>> = manager.getWorkInfosForUniqueWorkFlow(name(id))
 
     fun save(track: Track, automatic: Boolean = false) {
-        context.musicHub.diagnostics.log("download.queued",
-            mapOf("automatic" to if (automatic) 1L else 0L))
+        val queuedAt = System.currentTimeMillis()
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(workDataOf("id" to track.id, "title" to track.title.take(512),
-                "channel" to track.channel.take(512), "duration" to track.durationMs))
+                "channel" to track.channel.take(512), "duration" to track.durationMs, "queuedAt" to queuedAt))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
-        manager.enqueueUniqueWork(name(track.id), ExistingWorkPolicy.KEEP, request)
+        val job = mapOf("job" to request.id.toString().take(8))
+        context.musicHub.diagnostics.log("download.queued", mapOf("automatic" to if (automatic) 1L else 0L), job)
+        val result = manager.enqueueUniqueWork(name(track.id), ExistingWorkPolicy.KEEP, request).result
+        result.addListener({
+            try {
+                result.get()
+            } catch (error: Exception) {
+                context.musicHub.diagnostics.log("download.enqueue.failed", labels = job, error = error)
+            }
+        }, ContextCompat.getMainExecutor(context))
     }
 
     private fun name(id: String) = "audio:" + id

@@ -68,7 +68,14 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun observeDownload(id: String) = app.downloads.observe(id)
-    fun save(track: Track) = app.downloads.save(track)
+    fun save(track: Track) {
+        try {
+            app.downloads.save(track)
+        } catch (error: Exception) {
+            app.diagnostics.log("download.enqueue.failed", error = error)
+            _message.value = "Не удалось поставить загрузку в очередь"
+        }
+    }
 
     suspend fun estimatedBytes(track: Track): Long? = try {
         withContext(Dispatchers.IO) {

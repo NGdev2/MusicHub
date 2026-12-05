@@ -25,13 +25,16 @@ import com.musichub.core.PlaybackState
 import com.musichub.core.isTrackId
 import com.musichub.extractor.YouTube
 import com.musichub.musicHub
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
 
 @OptIn(UnstableApi::class)
@@ -139,8 +142,14 @@ class PlaybackService : MediaSessionService() {
         val track = player.currentMediaItem?.track()
         if (!autoSaveGate.shouldSave(track?.id, player.isPlaying, autoSave) || track == null) return
         scope.launch {
-            val saved = kotlinx.coroutines.withContext(Dispatchers.IO) { musicHub.library.localFile(track.id) != null }
-            if (autoSave && !saved) musicHub.downloads.save(track, automatic = true)
+            try {
+                val saved = withContext(Dispatchers.IO) { musicHub.library.localFile(track.id) != null }
+                if (autoSave && !saved) musicHub.downloads.save(track, automatic = true)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                musicHub.diagnostics.log("autosave.failed", error = error)
+            }
         }
     }
 

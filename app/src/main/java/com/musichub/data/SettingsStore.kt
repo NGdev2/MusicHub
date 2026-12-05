@@ -1,6 +1,8 @@
 package com.musichub.data
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
@@ -15,10 +17,11 @@ data class AppSettings(val theme: AppTheme = AppTheme.DARK, val autoSave: Boolea
 
 private val Context.settingsData by preferencesDataStore("settings")
 
-class SettingsStore(private val context: Context) {
+class SettingsStore(private val store: DataStore<Preferences>) {
+    constructor(context: Context) : this(context.settingsData)
     private val themeKey = stringPreferencesKey("theme")
     private val autoSaveKey = booleanPreferencesKey("auto_save")
-    val values = context.settingsData.data
+    val values = store.data
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
         .map { preferences ->
             val theme = AppTheme.entries.firstOrNull { it.name == preferences[themeKey] } ?: AppTheme.DARK
@@ -26,10 +29,10 @@ class SettingsStore(private val context: Context) {
         }
 
     suspend fun setTheme(theme: AppTheme) {
-        context.settingsData.edit { it[themeKey] = theme.name }
+        store.edit { it[themeKey] = theme.name }
     }
 
     suspend fun setAutoSave(enabled: Boolean) {
-        context.settingsData.edit { it[autoSaveKey] = enabled }
+        store.edit { it[autoSaveKey] = enabled }
     }
 }

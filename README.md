@@ -1,7 +1,17 @@
 # MusicHub
 
 Android audio player — Kotlin, Compose, Media3, NewPipeExtractor, Room, WorkManager and DataStore.
-Original scope: [REQUIREMENTS.md](REQUIREMENTS.md).
+Original scope and approved v0.2.0 extensions: [REQUIREMENTS.md](REQUIREMENTS.md).
+
+## Version 0.2.0
+
+- Updated Material 3 UI, vector controls, adaptive launcher icon and artwork for the current song.
+- Settings (top-right): dark/light/system theme, optional autosave when playback actually starts (off by default), export and clear diagnostic logs.
+- Download panel: phase, bytes, speed, remaining time, URL resolution, connection and transfer duration; last error diagnostics and completed totals.
+- Shared OkHttp connection pool, throttled progress/notification writes, cached audio URL refresh on rejection. No major dependency upgrades; Media3 OkHttp data-source adapter uses the existing OkHttp 4.12.0 version.
+- Existing Room schema and saved audio remain compatible. Offline artwork is stored separately alongside saved audio; library byte totals continue to count audio files only.
+
+On failure, open Settings → Diagnostics → Export logs, choose a local destination, and send the TXT file to the developer. Diagnostics omit track titles, search queries, signed URLs, cookies and exception message strings. Stack frames, HTTP status, anonymous job correlation, app version, device model and Android SDK are included. No automatic upload.
 
 ## Run on a phone (macOS/Linux)
 
