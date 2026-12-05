@@ -1,6 +1,15 @@
-# Release readiness — 0.2.5
+# Release readiness — 0.2.6
 
-Status: SIMPLIFIED SORTING AND COMPACT LIBRARY HEADER IMPLEMENTED IN SOURCE / LOCAL REGRESSIONS VERIFIED / ANDROID BUILD AND UI ACCEPTANCE PENDING.
+Status: COLLAPSIBLE DOWNLOAD DIAGNOSTICS IMPLEMENTED IN SOURCE / LOCAL REGRESSIONS VERIFIED / ANDROID UI ACCEPTANCE PENDING.
+
+## v0.2.6 checks
+
+- Reran 53/53 current JVM regression methods using the existing local compiled harnesses (13 basic core, 8 metrics/logs, 5 access errors, 16 range/pagination, 11 sorting/WEB fallback). The 32/32 simulated installer tests passed; shell syntax checked. Production core and installer files were not changed.
+- Source review: active and failed downloads retain visible diagnostics; completed saves start collapsed; track identity, saved-copy timestamp and active-job identity reset expansion. The saved row contains status, exact file size, an animated chevron and an independent delete action. Height/fade transition collapses diagnostics after completion. The player keys the panel by track ID to prevent stale WorkManager observations and expansion state crossing tracks.
+- Historical reports remain in existing WorkManager storage; if a report was pruned or unavailable, expanding displays an explicit unavailable message. No new dependencies, permissions, storage schema changes or download implementation changes.
+- Actual Android compilation, animation/rendering and touch interaction have not been tested here (SDK/device unavailable). On-device acceptance: start a download, verify live diagnostics, wait for smooth collapse, expand/collapse, switch tracks, reopen a saved track, and confirm delete works independently. No GitHub Actions run.
+
+## Previous baseline (0.2.5)
 
 ## v0.2.5 checks
 
