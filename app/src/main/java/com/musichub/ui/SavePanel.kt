@@ -58,7 +58,12 @@ fun SavePanel(track: Track, saved: SavedTrack?, ready: Boolean, model: MusicView
                 }
             } else if (active == null) {
                 if (failed) Text(
-                    "Не удалось сохранить трек" + if (report.httpStatus >= 400) " · HTTP " + report.httpStatus else "",
+                    when {
+                        report.accessReason.isNotEmpty() -> "YouTube не предоставил аудио" +
+                            (report.accessStatus.takeUnless { it.isEmpty() || it == "UNKNOWN" }?.let { " · " + it } ?: "")
+                        report.httpStatus >= 400 -> "Не удалось сохранить трек · HTTP " + report.httpStatus
+                        else -> "Не удалось сохранить трек"
+                    },
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 Button(onClick = save, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     HubIcon(R.drawable.ic_download, null)

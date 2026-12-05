@@ -29,8 +29,9 @@ fun MiniPlayer(state: PlaybackUi, saved: Boolean, animatePlayback: Boolean,
             Column(Modifier.weight(1f)) {
                 Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
-                Text(track.channel, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (state.error) "Ошибка воспроизведения" else track.channel,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
+                    color = if (state.error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             }
             PlaybackIndicator(animatePlayback, Modifier.size(24.dp, 18.dp))
             IconButton(onClick = toggle) {

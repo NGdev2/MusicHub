@@ -1,6 +1,14 @@
-# Release readiness — 0.2.1
+# Release readiness — 0.2.2
 
 Status: PLAYBACK INDICATOR, LIST ARTWORK AND SEARCH PAGINATION IMPLEMENTED IN SOURCE / LOCAL REGRESSIONS VERIFIED / ANDROID BUILD AND DEVICE ACCEPTANCE PENDING.
+
+## v0.2.2 incident diagnostics
+
+- User device log (Pixel 8 Pro, Android 36, app 0.2.1): search returned 20 results, all 44 HTTP requests returned 200, but 16 stream resolution failures, four terminal playback failures and one download failure occurred before bytes were transferred. NewPipeExtractor v0.27.1 raised ContentNotAvailableException in VISIONOS playability checking. The original error message was intentionally omitted from the exported log.
+- Upstream stable v0.27.1 is still current; source and Media3 1.9.4 retry policy API were reviewed. No unverified extractor replacement or bypass of content restrictions.
+- Hotfix wraps availability failures into a typed IOException, records allowlisted status/reason and track hash, disables automatic Media3 retry for that error only, shows download refusal and mini-player error state. Manual retry remains possible; normal transient I/O policy unchanged.
+- 5/5 new JVM tests passed for classification, nested errors and diagnostic privacy; production and test blobs matched local hashes. Actual Android build and live YouTube playback are not verified here. This is a diagnostic/retry hotfix; root cause of the upstream refusal remains unresolved.
+- No changes to saved audio, Room schema or dependency versions. No GitHub Actions run.
 
 ## v0.2.1 checks
 

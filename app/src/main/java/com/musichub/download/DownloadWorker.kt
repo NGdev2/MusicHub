@@ -12,6 +12,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.musichub.R
 import com.musichub.core.Track
+import com.musichub.core.audioAccessFailure
 import com.musichub.core.TransferMeter
 import com.musichub.core.copyAudio
 import com.musichub.extractor.YouTube
@@ -138,8 +139,11 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         } catch (error: Exception) {
             ensureActive()
             inputData.getString("id")?.let(YouTube::invalidate)
+            val failure = error.audioAccessFailure()
             log("download.failed", error)
-            Result.failure(snapshot().copy(finishedAt = System.currentTimeMillis()).data())
+            Result.failure(snapshot().copy(finishedAt = System.currentTimeMillis(),
+                accessStatus = failure?.status?.name.orEmpty(),
+                accessReason = failure?.reason?.name.orEmpty()).data())
         } finally {
             temporary?.delete()
         }
@@ -156,7 +160,9 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     private fun log(event: String, error: Throwable? = null, extra: Map<String, Long> = emptyMap()) {
         val state = snapshot()
         app.diagnostics.log(event, state.numbers() + extra,
-            mapOf("job" to jobLabel, "phase" to state.phase.name), error)
+            mapOf("job" to jobLabel, "phase" to state.phase.name) +
+                (error?.audioAccessFailure()?.labels().orEmpty()) +
+                (inputData.getString("id")?.let { mapOf("trackKey" to it.hashCode().toUInt().toString(16)) }.orEmpty()), error)
     }
 
     private fun notification(title: String) = NotificationCompat.Builder(applicationContext, "downloads")

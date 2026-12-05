@@ -15,12 +15,15 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.musichub.MainActivity
 import com.musichub.core.AutoSaveGate
+import com.musichub.core.audioAccessFailure
 import com.musichub.core.PlaybackState
 import com.musichub.core.isTrackId
 import com.musichub.extractor.YouTube
@@ -58,13 +61,21 @@ class PlaybackService : MediaSessionService() {
             val uri = library.localFile(id)?.let(Uri::fromFile) ?: try {
                 Uri.parse(YouTube.audio(id).url)
             } catch (error: Exception) {
-                musicHub.diagnostics.log("playback.resolve.failed", error = error)
+                musicHub.diagnostics.log("playback.resolve.failed",
+                    labels = error.audioAccessFailure()?.labels().orEmpty() +
+                        mapOf("trackKey" to id.hashCode().toUInt().toString(16)), error = error)
+                if (error is IOException) throw error
                 throw IOException("Cannot resolve audio", error)
             }
             spec.withUri(uri)
         }
+        val loadPolicy = object : DefaultLoadErrorHandlingPolicy() {
+            override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
+                if (loadErrorInfo.exception.audioAccessFailure() != null) C.TIME_UNSET
+                else super.getRetryDelayMsFor(loadErrorInfo)
+        }
         player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(factory))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(factory).setLoadErrorHandlingPolicy(loadPolicy))
             .build().apply {
                 setAudioAttributes(AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)

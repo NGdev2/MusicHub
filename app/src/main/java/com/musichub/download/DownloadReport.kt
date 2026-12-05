@@ -19,7 +19,9 @@ data class DownloadReport(
     val etaMs: Long = -1,
     val httpStatus: Int = -1,
     val finishedAt: Long = 0,
-    val sampledAt: Long = 0
+    val sampledAt: Long = 0,
+    val accessStatus: String = "",
+    val accessReason: String = ""
 ) {
     val percent: Int get() = if (phase == DownloadPhase.DONE) 100 else transferPercent(bytes, total) ?: -1
 
@@ -36,7 +38,8 @@ data class DownloadReport(
     fun data(): Data = workDataOf("phase" to phase.name, "phaseAt" to phaseAt, "resolveMs" to resolveMs,
         "connectMs" to connectMs, "downloadMs" to downloadMs, "bytes" to bytes, "total" to total,
         "speed" to speed, "etaMs" to etaMs, "httpStatus" to httpStatus, "finishedAt" to finishedAt,
-        "sampledAt" to SystemClock.elapsedRealtime(), "percent" to percent)
+        "sampledAt" to SystemClock.elapsedRealtime(), "percent" to percent,
+        "accessStatus" to accessStatus, "accessReason" to accessReason)
 
     fun numbers(): Map<String, Long> = mapOf("resolveMs" to resolveMs, "connectMs" to connectMs,
         "downloadMs" to downloadMs, "bytes" to bytes, "total" to total,
@@ -50,7 +53,9 @@ data class DownloadReport(
             bytes = data.getLong("bytes", 0), total = data.getLong("total", -1),
             speed = data.getLong("speed", 0), etaMs = data.getLong("etaMs", -1),
             httpStatus = data.getInt("httpStatus", -1), finishedAt = data.getLong("finishedAt", 0),
-            sampledAt = data.getLong("sampledAt", 0)
+            sampledAt = data.getLong("sampledAt", 0),
+            accessStatus = data.getString("accessStatus").orEmpty(),
+            accessReason = data.getString("accessReason").orEmpty()
         )
     }
 }

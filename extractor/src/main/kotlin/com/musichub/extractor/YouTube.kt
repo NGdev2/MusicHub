@@ -1,6 +1,8 @@
 package com.musichub.extractor
 
+import com.musichub.core.AudioAccessException
 import com.musichub.core.AudioSource
+import com.musichub.core.classifyAudioAccessFailure
 import com.musichub.core.DEFAULT_SEARCH_PAGE_SIZE
 import com.musichub.core.SearchBatch
 import com.musichub.core.SearchPager
@@ -17,6 +19,8 @@ import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
+import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 import org.schabi.newpipe.extractor.search.SearchExtractor
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
@@ -104,12 +108,18 @@ object YouTube {
 
     fun invalidate(id: String) { sources.remove(id) }
 
-    private fun resolve(id: String): AudioSource {
+    private fun resolve(id: String): AudioSource = try {
         val extractor = ServiceList.YouTube.getStreamExtractor("https://www.youtube.com/watch?v=" + id)
         extractor.fetchPage()
-        return selectDirectAudio(extractor.audioStreams)
-            ?: throw IOException("No direct audio stream available")
+        selectDirectAudio(extractor.audioStreams) ?: throw IOException("No direct audio stream available")
+    } catch (error: ContentNotAvailableException) {
+        throw accessException(error)
+    } catch (error: SignInConfirmNotBotException) {
+        throw accessException(error)
     }
+
+    private fun accessException(error: Exception): AudioAccessException =
+        AudioAccessException(classifyAudioAccessFailure(error.javaClass.simpleName, error.message), error)
 
     private class HttpDownloader(private val client: OkHttpClient) : Downloader() {
         override fun execute(request: Request): Response {
