@@ -1,6 +1,22 @@
-# Release readiness — 0.2.0
+# Release readiness — 0.2.1
 
-Status: SEVEN APPROVED EXTENSIONS IMPLEMENTED IN SOURCE / LOCAL REGRESSIONS VERIFIED / ANDROID BUILD AND DEVICE ACCEPTANCE PENDING.
+Status: PLAYBACK INDICATOR, LIST ARTWORK AND SEARCH PAGINATION IMPLEMENTED IN SOURCE / LOCAL REGRESSIONS VERIFIED / ANDROID BUILD AND DEVICE ACCEPTANCE PENDING.
+
+## v0.2.1 checks
+
+- 7/7 new SearchPager Kotlin test methods executed in the available local JVM environment, with exact production/test blob hashes verified: page slicing, lazy continuation fetch, deduplication, filtered/empty batches, page-size validation, cache reuse, terminal/repeated cursor, retry after failure, request cap and cancellation.
+- 21/21 prior JVM test methods rerun with existing compiled local harnesses; 32/32 bootstrap/deployment Python tests rerun with unchanged Makefile and scripts. Bash syntax passes.
+- Verified the pinned NewPipeExtractor v0.27.1 ListExtractor.InfoItemsPage, Page.isValid/getId/getUrl and YoutubeSearchExtractor continuation API in upstream source. The extractor's internal NewPipe Page type is not exposed to the app module.
+- Added Android instrumentation assertions for page size persistence and invalid-setting fallback, permanent cover replacement, missing-cover detection and removal. Added opt-in live pagination test. These are authored but not executed here.
+- Static review: animation uses actual MediaController.isPlaying and visible lifecycle state; previous/next navigation retains a playing queue; new searches cancel pending loads; failed continuation retains the last page; image loads use bounded concurrency/caches and never request network while offline; permanent files remain outside the HTTP cache. Old saved audio is preserved and missing covers retry independently.
+- No new dependencies, permissions or destructive Room changes. Search page options 10/20/30/50 and current-page queue are UX decisions; default remains 20.
+- Android SDK, Gradle and physical device unavailable in this environment, and network DNS fails. Actual APK compilation, Compose rendering, WorkManager backfill, offline cover display, live YouTube pagination and device resource usage remain pending. No GitHub Actions run.
+
+## Acceptance checks for v0.2.1
+
+Run make check, make run and make device-test on a development phone. Verify both themes, animated bars while playing and static bars when paused/buffering/backgrounded; search 20/10/30/50 results with previous/next, failed page retry, end of results and preserved playback queue; thumbnail loading on scroll, cache reuse, saved covers after restarting offline, old missing covers after reconnecting, removal of audio and cover together. Opt-in live extraction/pagination: make live-test MUSICHUB_LIVE_QUERY="your query".
+
+## Previous baseline (0.2.0)
 
 ## v0.2.0 checks
 

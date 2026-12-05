@@ -27,7 +27,7 @@ import com.musichub.data.SavedTrack
 
 @Composable
 fun SearchScreen(query: String, onQuery: (String) -> Unit, onSearch: () -> Unit,
-                 state: SearchState, saved: Map<String, SavedTrack>, currentId: String?,
+                 onRetry: () -> Unit, state: SearchState, saved: Map<String, SavedTrack>, currentId: String?,
                  animatePlayback: Boolean, enabled: Boolean, onPage: (Int) -> Unit,
                  onPlay: (List<Track>, Int) -> Unit) {
     val focus = LocalFocusManager.current
@@ -51,8 +51,8 @@ fun SearchScreen(query: String, onQuery: (String) -> Unit, onSearch: () -> Unit,
         SearchState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
-        SearchState.Offline -> EmptyState("Нет подключения", "Сохранённые треки доступны офлайн.", R.drawable.ic_download, onSearch)
-        SearchState.Failed -> EmptyState("Ошибка поиска", "Проверьте соединение и повторите запрос.", R.drawable.ic_search, onSearch)
+        SearchState.Offline -> EmptyState("Нет подключения", "Сохранённые треки доступны офлайн.", R.drawable.ic_download, onRetry)
+        SearchState.Failed -> EmptyState("Ошибка поиска", "Проверьте соединение и повторите запрос.", R.drawable.ic_search, onRetry)
         is SearchState.Results -> if (state.page.tracks.isEmpty()) {
             EmptyState("Ничего не найдено", "Попробуйте другой запрос.", R.drawable.ic_search)
         } else {

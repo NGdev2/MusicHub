@@ -1,7 +1,14 @@
 # MusicHub
 
 Android audio player — Kotlin, Compose, Media3, NewPipeExtractor, Room, WorkManager and DataStore.
-Original scope and approved v0.2.0 extensions: [REQUIREMENTS.md](REQUIREMENTS.md).
+Original scope and approved extensions: [REQUIREMENTS.md](REQUIREMENTS.md).
+
+## Version 0.2.1
+
+- Five-bar animated playback indicator in the mini-player and on the active track in search/saved lists. Animates only during actual playback while the UI is visible.
+- Covers in both lists, lazy loading, up to four concurrent image requests, 8 MiB encoded-memory cache and 24 MiB HTTP disk cache; saved artwork is stored permanently alongside audio. Missing saved covers are backfilled with bounded WorkManager retries when connected.
+- Search pagination via NewPipe continuation pages, 20 results by default; change to 10/20/30/50 in Settings → Search. Previously fetched metadata is reused. Selecting a result starts the current page as a queue; browsing does not modify an existing queue.
+- No new third-party dependencies, permissions or Room schema changes.
 
 ## Version 0.2.0
 

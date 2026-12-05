@@ -27,7 +27,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 class ArtworkStore(context: Context, private val library: Library, private val diagnostics: Diagnostics) {
-    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
+    private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
     private val client = YouTube.httpClient.newBuilder()
         .cache(Cache(File(context.cacheDir, "artwork-http"), 24L * 1024 * 1024))
         .callTimeout(8, TimeUnit.SECONDS)
@@ -95,8 +95,9 @@ class ArtworkStore(context: Context, private val library: Library, private val d
         }
 
     private suspend fun download(id: String): ByteArray? = downloads.withPermit {
-        val online = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
-            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        val online = connectivity?.let {
+            it.getNetworkCapabilities(it.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } == true
         val builder = Request.Builder().url(artworkUrl(id)).header("User-Agent", YouTube.USER_AGENT)
         if (!online) builder.cacheControl(CacheControl.FORCE_CACHE)
         client.newCall(builder.build()).consume { response ->

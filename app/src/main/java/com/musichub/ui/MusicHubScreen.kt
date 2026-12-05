@@ -104,6 +104,7 @@ fun MusicHubScreen(controller: MediaController?, connectionFailed: Boolean, mode
                 if (settingsOpen) SettingsScreen(settings, model)
                 else when (tab) {
                     Tab.SEARCH -> SearchScreen(query, { query = it }, { model.search(query, settings.searchPageSize) },
+                        { model.retrySearch(query, settings.searchPageSize) },
                         search, savedById, playback.track?.id, animatePlayback, controller != null,
                         model::changePage) { queue, index ->
                         controller?.playQueue(queue, index)

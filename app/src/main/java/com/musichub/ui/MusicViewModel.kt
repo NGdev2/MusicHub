@@ -36,6 +36,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application.musicHub
     private var searchJob: Job? = null
     private var searchSession: SearchPager<*>? = null
+    private var submittedQuery = ""
     private val _search = MutableStateFlow<SearchState>(SearchState.Initial)
     val search = _search.asStateFlow()
     val saved = app.library.tracks
@@ -46,7 +47,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun search(query: String, size: Int) {
         searchJob?.cancel()
         searchSession = null
-        if (query.isBlank()) {
+        submittedQuery = query.trim()
+        if (submittedQuery.isEmpty()) {
             _search.value = SearchState.Initial
             return
         }
@@ -55,8 +57,14 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             app.diagnostics.log("search.offline")
             return
         }
-        searchSession = YouTube.searchSession(query)
+        searchSession = YouTube.searchSession(submittedQuery)
         loadPage(0, searchPageSize(size), retain = false)
+    }
+
+    fun retrySearch(query: String, size: Int) {
+        if (searchSession != null && submittedQuery == query.trim())
+            loadPage(0, searchPageSize(size), retain = false)
+        else search(query, size)
     }
 
     fun changePage(index: Int) {
@@ -83,6 +91,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
+                ensureActive()
                 app.diagnostics.log("search.failed",
                     mapOf("page" to (index + 1).toLong(), "elapsedMs" to android.os.SystemClock.elapsedRealtime() - started),
                     error = error)
