@@ -3,6 +3,11 @@
 Android audio player — Kotlin, Compose, Media3, NewPipeExtractor, Room, WorkManager and DataStore.
 Original scope and approved extensions: [REQUIREMENTS.md](REQUIREMENTS.md).
 
+## Version 0.2.6
+
+- The completed download panel collapses with a height/fade animation, showing only "Saved · size", an expand chevron and delete action. Tap the saved header to expand or collapse available diagnostics; a different track or opening the player anew starts collapsed.
+- Active downloads and failed saves still show details automatically. Historical statistics are available while their WorkManager result exists; if it has been pruned, the expanded panel reports that statistics are unavailable. Audio files and diagnostic logs are unchanged.
+
 ## Version 0.2.5
 
 - Simplified sorting: search relevance and duration ascending/descending; saved library newest/oldest and duration ascending/descending. Removed title, channel and file-size sort modes from the implementation. Removed preferences fall back to the original order; supported preferences remain unchanged.

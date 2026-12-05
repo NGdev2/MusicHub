@@ -1,13 +1,23 @@
 package com.musichub.ui
 
 import android.os.SystemClock
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkInfo
@@ -41,20 +51,15 @@ fun SavePanel(track: Track, saved: SavedTrack?, ready: Boolean, model: MusicView
     }
     val requestPermission = rememberNotificationPermission()
     val save = { requestPermission(); model.save(track) }
+    val completed = saved != null && active == null
+    // A different track, saved copy, or active job starts with collapsed completed details.
+    var expanded by remember(track.id, saved?.savedAt, active?.id) { mutableStateOf(false) }
 
     Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
             if (saved != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HubIcon(R.drawable.ic_check, null, tint = MaterialTheme.colorScheme.primary)
-                    Column(Modifier.weight(1f)) {
-                        Text("Сохранено офлайн", fontWeight = FontWeight.SemiBold)
-                        Text(formatBytes(saved.sizeBytes), style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    IconButton(onClick = { model.remove(track.id) }) {
-                        HubIcon(R.drawable.ic_delete, "Удалить трек")
-                    }
+                SavedHeader(saved.sizeBytes, completed, expanded, { expanded = !expanded }) {
+                    model.remove(track.id)
                 }
             } else if (active == null) {
                 if (failed) Text(
@@ -64,16 +69,51 @@ fun SavePanel(track: Track, saved: SavedTrack?, ready: Boolean, model: MusicView
                         report.httpStatus >= 400 -> "Не удалось сохранить трек · HTTP " + report.httpStatus
                         else -> "Не удалось сохранить трек"
                     },
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                Button(onClick = save, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Button(onClick = save, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).heightIn(min = 48.dp)) {
                     HubIcon(R.drawable.ic_download, null)
                     Spacer(Modifier.width(8.dp))
                     Text(if (failed) "Повторить" else estimate?.let { "Сохранить · ~" + formatBytes(it) } ?: "Сохранить")
                 }
             }
-            if (active != null || failed || (saved != null && report.phase == DownloadPhase.DONE)) {
-                DownloadDetails(report, active != null, failed)
+            AnimatedVisibility(
+                visible = active != null || failed || (completed && expanded),
+                enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
+            ) {
+                Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (completed && report.phase != DownloadPhase.DONE) {
+                        Text("Статистика загрузки недоступна", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else DownloadDetails(report, active != null, failed)
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun SavedHeader(bytes: Long, completed: Boolean, expanded: Boolean,
+                        toggle: () -> Unit, remove: () -> Unit) {
+    val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "downloadDetailsChevron")
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = completed, onClickLabel = if (expanded) "Скрыть статистику" else "Показать статистику",
+                onClick = toggle)
+            .semantics { if (completed) stateDescription = if (expanded) "Раскрыто" else "Свёрнуто" }
+            .heightIn(min = 48.dp).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HubIcon(R.drawable.ic_check, null, tint = MaterialTheme.colorScheme.primary)
+            Text("Сохранено · " + formatBytes(bytes), Modifier.weight(1f),
+                style = MaterialTheme.typography.labelLarge)
+            if (completed) HubIcon(R.drawable.ic_chevron_down, null, Modifier.size(20.dp).rotate(rotation),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        IconButton(onClick = remove, enabled = completed) {
+            HubIcon(R.drawable.ic_delete, "Удалить трек")
         }
     }
 }

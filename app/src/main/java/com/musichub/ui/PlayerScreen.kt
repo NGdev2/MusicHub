@@ -67,7 +67,9 @@ fun PlayerScreen(state: PlaybackUi, controller: MediaController?, saved: Map<Str
             if (state.buffering) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (state.error) Text("Не удалось воспроизвести трек. Нажмите воспроизведение для повтора.",
                 color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-            SavePanel(track, saved[track.id], !state.buffering && state.playing, model)
+            key(track.id) {
+                SavePanel(track, saved[track.id], !state.buffering && state.playing, model)
+            }
             Spacer(Modifier.height(6.dp))
         }
     }
