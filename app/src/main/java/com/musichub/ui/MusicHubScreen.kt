@@ -106,12 +106,13 @@ fun MusicHubScreen(controller: MediaController?, connectionFailed: Boolean, mode
                     Tab.SEARCH -> SearchScreen(query, { query = it }, { model.search(query, settings.searchPageSize) },
                         { model.retrySearch(query, settings.searchPageSize) },
                         search, savedById, playback.track?.id, animatePlayback, controller != null,
-                        model::changePage) { queue, index ->
+                        settings.searchSort, model::setSearchSort, model::changePage) { queue, index ->
                         controller?.playQueue(queue, index)
                     }
                     Tab.PLAYER -> PlayerScreen(playback, controller, savedById, model)
-                    Tab.SAVED -> SavedScreen(saved, playback.track?.id, animatePlayback, controller != null) { index ->
-                        controller?.playQueue(saved.map { it.track() }, index)
+                    Tab.SAVED -> SavedScreen(saved, playback.track?.id, animatePlayback, controller != null,
+                        settings.librarySort, model::setLibrarySort) { queue, index ->
+                        controller?.playQueue(queue, index)
                     }
                 }
             }

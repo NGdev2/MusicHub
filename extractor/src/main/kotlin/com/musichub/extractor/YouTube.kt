@@ -2,6 +2,8 @@ package com.musichub.extractor
 
 import com.musichub.core.AudioAccessException
 import com.musichub.core.AudioSource
+import com.musichub.core.WebFallbackStage
+import com.musichub.core.resolveWithPublicWeb
 import com.musichub.core.classifyAudioAccessFailure
 import com.musichub.core.DEFAULT_SEARCH_PAGE_SIZE
 import com.musichub.core.SearchBatch
@@ -36,6 +38,7 @@ object YouTube {
         fun valid(): Boolean = System.nanoTime() - at < CACHE_NS
     }
     @Volatile var onHttpResult: ((String, Int?, Long, Throwable?) -> Unit)? = null
+    @Volatile var onAudioFallback: ((String, WebFallbackStage, Throwable?) -> Unit)? = null
     private val sources = ConcurrentHashMap<String, Cached>()
 
     val httpClient: OkHttpClient = OkHttpClient.Builder()
@@ -56,6 +59,8 @@ object YouTube {
             }
         }
         .build()
+
+    private val webAudio by lazy { PublicWebAudio(httpClient) }
 
     init { NewPipe.init(HttpDownloader(httpClient)) }
 
@@ -108,7 +113,13 @@ object YouTube {
 
     fun invalidate(id: String) { sources.remove(id) }
 
-    private fun resolve(id: String): AudioSource = try {
+    private fun resolve(id: String): AudioSource = resolveWithPublicWeb(
+        primary = { resolveNewPipe(id) },
+        web = { webAudio.resolve(id) },
+        observe = { stage, error -> onAudioFallback?.invoke(id, stage, error) }
+    )
+
+    private fun resolveNewPipe(id: String): AudioSource = try {
         val extractor = ServiceList.YouTube.getStreamExtractor("https://www.youtube.com/watch?v=" + id)
         extractor.fetchPage()
         selectDirectAudio(extractor.audioStreams) ?: throw IOException("No direct audio stream available")

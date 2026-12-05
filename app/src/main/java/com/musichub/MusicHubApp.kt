@@ -42,6 +42,10 @@ class MusicHubApp : Application() {
             diagnostics.log("http.response", mapOf("status" to (status ?: -1).toLong(),
                 "headersMs" to elapsed), mapOf("method" to method), error)
         }
+        YouTube.onAudioFallback = { id, stage, error ->
+            diagnostics.log("audio.webFallback", labels = mapOf(
+                "stage" to stage.name, "trackKey" to id.hashCode().toUInt().toString(16)), error = error)
+        }
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 library.reconcile()

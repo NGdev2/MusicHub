@@ -3,6 +3,7 @@ package com.musichub
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.musichub.core.TrackSort
 import com.musichub.data.AppSettings
 import com.musichub.data.AppTheme
 import com.musichub.data.SettingsStore
@@ -32,15 +33,22 @@ class SettingsStoreTest {
             first.setTheme(AppTheme.LIGHT)
             first.setAutoSave(true)
             first.setSearchPageSize(50)
-            assertEquals(AppSettings(AppTheme.LIGHT, true, 50), first.values.first())
+            first.setSearchSort(TrackSort.TITLE_ASC)
+            first.setLibrarySort(TrackSort.SIZE_DESC)
+            assertEquals(AppSettings(AppTheme.LIGHT, true, 50, TrackSort.TITLE_ASC, TrackSort.SIZE_DESC),
+                first.values.first())
             firstJob.cancelAndJoin()
             val second = SettingsStore(PreferenceDataStoreFactory.create(
                 scope = CoroutineScope(secondJob + Dispatchers.IO), produceFile = { file }))
-            assertEquals(AppSettings(AppTheme.LIGHT, true, 50), second.values.first())
+            assertEquals(AppSettings(AppTheme.LIGHT, true, 50, TrackSort.TITLE_ASC, TrackSort.SIZE_DESC),
+                second.values.first())
             second.setTheme(AppTheme.SYSTEM)
             second.setAutoSave(false)
             second.setSearchPageSize(-1)
-            assertEquals(AppSettings(AppTheme.SYSTEM, false, 20), second.values.first())
+            second.setSearchSort(TrackSort.SIZE_ASC)
+            second.setLibrarySort(TrackSort.SAVED_OLDEST)
+            assertEquals(AppSettings(AppTheme.SYSTEM, false, 20, TrackSort.ORIGINAL, TrackSort.SAVED_OLDEST),
+                second.values.first())
         } finally {
             firstJob.cancelAndJoin()
             secondJob.cancelAndJoin()

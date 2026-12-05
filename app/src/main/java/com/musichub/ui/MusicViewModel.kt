@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.musichub.core.SearchPage
 import com.musichub.core.SearchPager
 import com.musichub.core.Track
+import com.musichub.core.TrackSort
 import com.musichub.core.searchPageSize
 import com.musichub.core.nearbyPageIndices
 import com.musichub.core.estimateBytes
@@ -143,6 +144,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun setTheme(theme: AppTheme) = settingAction { app.settings.setTheme(theme) }
 
     fun setAutoSave(enabled: Boolean) = settingAction { app.settings.setAutoSave(enabled) }
+
+    fun setSearchSort(order: TrackSort) = settingAction { app.settings.setSearchSort(order) }
+
+    fun setLibrarySort(order: TrackSort) = settingAction { app.settings.setLibrarySort(order) }
 
     fun setSearchPageSize(size: Int) = settingAction {
         val normalized = searchPageSize(size)

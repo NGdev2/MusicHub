@@ -10,6 +10,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -19,7 +23,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.musichub.R
+import com.musichub.core.LIBRARY_SORTS
+import com.musichub.core.SEARCH_SORTS
 import com.musichub.core.SearchPage
+import com.musichub.core.TrackSort
+import com.musichub.core.sortTracks
 import com.musichub.core.Track
 import com.musichub.core.formatBytes
 import com.musichub.core.formatTime
@@ -29,7 +37,8 @@ import com.musichub.data.SavedTrack
 @Composable
 fun SearchScreen(query: String, onQuery: (String) -> Unit, onSearch: () -> Unit,
                  onRetry: () -> Unit, state: SearchState, saved: Map<String, SavedTrack>, currentId: String?,
-                 animatePlayback: Boolean, enabled: Boolean, onPage: (Int) -> Unit,
+                 animatePlayback: Boolean, enabled: Boolean, order: TrackSort,
+                 onSort: (TrackSort) -> Unit, onPage: (Int) -> Unit,
                  onPlay: (List<Track>, Int) -> Unit) {
     val focus = LocalFocusManager.current
     val submit = { focus.clearFocus(); onSearch() }
@@ -57,9 +66,11 @@ fun SearchScreen(query: String, onQuery: (String) -> Unit, onSearch: () -> Unit,
         is SearchState.Results -> if (state.page.tracks.isEmpty()) {
             EmptyState("Ничего не найдено", "Попробуйте другой запрос.", R.drawable.ic_search)
         } else {
-            key(state.page.index, state.page.size) {
-                TrackList(state.page.tracks, saved, currentId, animatePlayback, enabled, false,
-                    footer = { SearchPagination(state.page, state.loading, onPage) }) { onPlay(state.page.tracks, it) }
+            TrackSortMenu(order, SEARCH_SORTS, search = true, onSort = onSort)
+            val ordered = remember(state.page.tracks, order) { sortTracks(state.page.tracks, order, { it }) }
+            key(state.page.index, state.page.size, order) {
+                TrackList(ordered, saved, currentId, animatePlayback, enabled, false,
+                    footer = { SearchPagination(state.page, state.loading, onPage) }) { onPlay(ordered, it) }
             }
         }
     }
@@ -86,7 +97,8 @@ private fun SearchPagination(page: SearchPage, loading: Boolean, onPage: (Int) -
 
 @Composable
 fun SavedScreen(saved: List<SavedTrack>, currentId: String?, animatePlayback: Boolean,
-                enabled: Boolean, onPlay: (Int) -> Unit) {
+                enabled: Boolean, order: TrackSort, onSort: (TrackSort) -> Unit,
+                onPlay: (List<Track>, Int) -> Unit) {
     Surface(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
         shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer) {
         Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically,
@@ -102,8 +114,59 @@ fun SavedScreen(saved: List<SavedTrack>, currentId: String?, animatePlayback: Bo
         }
     }
     if (saved.isEmpty()) EmptyState("Медиатека пуста", "Сохраните любимую музыку в плеере.", R.drawable.ic_download)
-    else TrackList(saved.map { it.track() }, saved.associateBy { it.id }, currentId,
-        animatePlayback, enabled, true, onPlay = onPlay)
+    else {
+        TrackSortMenu(order, LIBRARY_SORTS, search = false, onSort = onSort)
+        val ordered = remember(saved, order) {
+            sortTracks(saved, order, SavedTrack::track, SavedTrack::savedAt, SavedTrack::sizeBytes)
+                .map { it.track() }
+        }
+        val byId = remember(saved) { saved.associateBy { it.id } }
+        key(order) {
+            TrackList(ordered, byId, currentId, animatePlayback, enabled, true) { onPlay(ordered, it) }
+        }
+    }
+}
+
+@Composable
+private fun TrackSortMenu(order: TrackSort, options: List<TrackSort>, search: Boolean,
+                          onSort: (TrackSort) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(if (search) "На странице" else "Вся медиатека", Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+        Box {
+            OutlinedButton(onClick = { expanded = true }) {
+                HubIcon(R.drawable.ic_sort, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(sortLabel(order, search), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                options.forEach { option ->
+                    DropdownMenuItem(text = { Text(sortLabel(option, search)) },
+                        onClick = {
+                            expanded = false
+                            if (option != order) onSort(option)
+                        }, trailingIcon = {
+                            if (option == order) HubIcon(R.drawable.ic_check, "Выбрано",
+                                tint = MaterialTheme.colorScheme.primary)
+                        })
+                }
+            }
+        }
+    }
+}
+
+private fun sortLabel(order: TrackSort, search: Boolean): String = when (order) {
+    TrackSort.ORIGINAL -> if (search) "Релевантность" else "Сначала новые"
+    TrackSort.TITLE_ASC -> "Название А–Я"
+    TrackSort.TITLE_DESC -> "Название Я–А"
+    TrackSort.CHANNEL -> "Канал А–Я"
+    TrackSort.DURATION_ASC -> "Длительность ↑"
+    TrackSort.DURATION_DESC -> "Длительность ↓"
+    TrackSort.SAVED_OLDEST -> "Сначала старые"
+    TrackSort.SIZE_ASC -> "Размер ↑"
+    TrackSort.SIZE_DESC -> "Размер ↓"
 }
 
 @Composable
