@@ -10,6 +10,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
@@ -24,6 +25,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.musichub.MainActivity
 import com.musichub.core.AutoSaveGate
 import com.musichub.core.audioAccessFailure
+import com.musichub.core.audioCacheKey
 import com.musichub.core.PlaybackState
 import com.musichub.core.isTrackId
 import com.musichub.extractor.YouTube
@@ -54,12 +56,17 @@ class PlaybackService : MediaSessionService() {
         val library = musicHub.library
         val http = OkHttpDataSource.Factory(YouTube.httpClient)
             .setUserAgent(YouTube.USER_AGENT)
-        val factory = ResolvingDataSource.Factory(DefaultDataSource.Factory(this, http)) { spec ->
+        val cachedHttp = musicHub.playbackCache.factory(http)
+        val factory = ResolvingDataSource.Factory(DefaultDataSource.Factory(this, cachedHttp)) { spec ->
             val id = spec.uri.lastPathSegment
             if (spec.uri.scheme != "musichub" || id == null || !isTrackId(id))
                 throw IOException("Invalid media ID")
-            val uri = library.localFile(id)?.let(Uri::fromFile) ?: try {
-                Uri.parse(YouTube.audio(id).url)
+            val local = library.localFile(id)
+            if (local != null) spec.withUri(Uri.fromFile(local))
+            else try {
+                val source = YouTube.audio(id)
+                spec.buildUpon().setUri(source.url).setKey(audioCacheKey(id, source))
+                    .setFlags(spec.flags or DataSpec.FLAG_ALLOW_CACHE_FRAGMENTATION).build()
             } catch (error: Exception) {
                 musicHub.diagnostics.log("playback.resolve.failed",
                     labels = error.audioAccessFailure()?.labels().orEmpty() +
@@ -67,7 +74,6 @@ class PlaybackService : MediaSessionService() {
                 if (error is IOException) throw error
                 throw IOException("Cannot resolve audio", error)
             }
-            spec.withUri(uri)
         }
         val loadPolicy = object : DefaultLoadErrorHandlingPolicy() {
             override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
@@ -90,6 +96,7 @@ class PlaybackService : MediaSessionService() {
             .setCallback(Callback()).build()
         player.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
+                musicHub.audioPriority.buffering(player.playWhenReady && player.playbackState == Player.STATE_BUFFERING)
                 if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED)) {
                     requestAutoSave()
                     musicHub.diagnostics.log("playback.changed", mapOf(
@@ -142,6 +149,7 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = session
 
     override fun onDestroy() {
+        musicHub.audioPriority.buffering(false)
         if (restored) persist()
         scope.cancel()
         session.release()

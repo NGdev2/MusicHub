@@ -9,6 +9,7 @@ import android.util.LruCache
 import com.musichub.core.artworkUrl
 import com.musichub.diagnostics.Diagnostics
 import com.musichub.extractor.YouTube
+import com.musichub.network.AudioPriority
 import com.musichub.network.consume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Cache
 import okhttp3.CacheControl
 import okhttp3.Request
@@ -26,7 +28,8 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-class ArtworkStore(context: Context, private val library: Library, private val diagnostics: Diagnostics) {
+class ArtworkStore(context: Context, private val library: Library, private val diagnostics: Diagnostics,
+                   private val audioPriority: AudioPriority) {
     private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
     private val client = YouTube.httpClient.newBuilder()
         .cache(Cache(File(context.cacheDir, "artwork-http"), 24L * 1024 * 1024))
@@ -46,7 +49,8 @@ class ArtworkStore(context: Context, private val library: Library, private val d
     suspend fun ensureSavedCover(id: String): Boolean = withContext(Dispatchers.IO) {
         try {
             if (library.localFile(id) == null) return@withContext true
-            loadResult(id, 192, true)?.persisted == true || library.localFile(id) == null
+            val saved = withTimeoutOrNull(12_000) { loadResult(id, 192, true)?.persisted } == true
+            saved || library.localFile(id) == null
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -98,10 +102,19 @@ class ArtworkStore(context: Context, private val library: Library, private val d
         val online = connectivity?.let {
             it.getNetworkCapabilities(it.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
         } == true
-        val builder = Request.Builder().url(artworkUrl(id)).header("User-Agent", YouTube.USER_AGENT)
-        if (!online) builder.cacheControl(CacheControl.FORCE_CACHE)
-        client.newCall(builder.build()).consume { response ->
-            if (!online && response.code == 504) return@consume null
+        val request = Request.Builder().url(artworkUrl(id)).header("User-Agent", YouTube.USER_AGENT).build()
+        if (!online || audioPriority.busy) {
+            val cached = request.newBuilder().cacheControl(CacheControl.FORCE_CACHE).build()
+            val bytes = fetch(cached, cacheOnly = true)
+            if (bytes != null || !online) return@withPermit bytes
+        }
+        audioPriority.awaitArtwork()
+        fetch(request, cacheOnly = false)
+    }
+
+    private suspend fun fetch(request: Request, cacheOnly: Boolean): ByteArray? =
+        client.newCall(request).consume { response ->
+            if (cacheOnly && response.code == 504) return@consume null
             val body = response.body
             if (!response.isSuccessful || body == null || body.contentLength() > MAX_BYTES ||
                 body.contentType()?.type != "image") throw IOException("Invalid artwork response")
@@ -117,7 +130,6 @@ class ArtworkStore(context: Context, private val library: Library, private val d
                 output.toByteArray()
             }
         }
-    }
 
     private fun decode(bytes: ByteArray, targetPx: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

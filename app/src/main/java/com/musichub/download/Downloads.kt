@@ -27,6 +27,7 @@ class Downloads(private val context: Context) {
             .setInputData(workDataOf("id" to track.id, "title" to track.title.take(512),
                 "channel" to track.channel.take(512), "duration" to track.durationMs, "queuedAt" to queuedAt))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
             .build()
         val job = mapOf("job" to request.id.toString().take(8))
         context.musicHub.diagnostics.log("download.queued", mapOf("automatic" to if (automatic) 1L else 0L), job)

@@ -11,6 +11,7 @@ import com.musichub.core.SearchPage
 import com.musichub.core.SearchPager
 import com.musichub.core.Track
 import com.musichub.core.searchPageSize
+import com.musichub.core.nearbyPageIndices
 import com.musichub.core.estimateBytes
 import com.musichub.data.AppTheme
 import com.musichub.extractor.YouTube
@@ -69,9 +70,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     fun changePage(index: Int) {
         val current = _search.value as? SearchState.Results ?: return
-        if (current.loading || index < 0 ||
-            index > current.page.index + 1 ||
-            (index > current.page.index && !current.page.hasNext)) return
+        if (current.loading || index == current.page.index || index !in nearbyPageIndices(current.page)) return
         loadPage(index, current.page.size)
     }
 

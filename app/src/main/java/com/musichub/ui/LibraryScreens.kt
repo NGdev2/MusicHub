@@ -23,6 +23,7 @@ import com.musichub.core.SearchPage
 import com.musichub.core.Track
 import com.musichub.core.formatBytes
 import com.musichub.core.formatTime
+import com.musichub.core.nearbyPageIndices
 import com.musichub.data.SavedTrack
 
 @Composable
@@ -56,12 +57,9 @@ fun SearchScreen(query: String, onQuery: (String) -> Unit, onSearch: () -> Unit,
         is SearchState.Results -> if (state.page.tracks.isEmpty()) {
             EmptyState("Ничего не найдено", "Попробуйте другой запрос.", R.drawable.ic_search)
         } else {
-            Column(Modifier.fillMaxSize()) {
-                SearchPagination(state.page, state.loading, onPage)
-                key(state.page.index, state.page.size) {
-                    TrackList(state.page.tracks, saved, currentId, animatePlayback, enabled, false,
-                        modifier = Modifier.weight(1f).fillMaxWidth()) { onPlay(state.page.tracks, it) }
-                }
+            key(state.page.index, state.page.size) {
+                TrackList(state.page.tracks, saved, currentId, animatePlayback, enabled, false,
+                    footer = { SearchPagination(state.page, state.loading, onPage) }) { onPlay(state.page.tracks, it) }
             }
         }
     }
@@ -69,23 +67,20 @@ fun SearchScreen(query: String, onQuery: (String) -> Unit, onSearch: () -> Unit,
 
 @Composable
 private fun SearchPagination(page: SearchPage, loading: Boolean, onPage: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(onClick = { onPage(page.index - 1) }, enabled = page.index > 0 && !loading) {
-            Text("Назад")
+    Column(Modifier.fillMaxWidth().padding(vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            nearbyPageIndices(page).forEach { index ->
+                FilterChip(selected = index == page.index, enabled = !loading,
+                    onClick = { if (index != page.index) onPage(index) },
+                    label = { Text((index + 1).toString()) }, modifier = Modifier.heightIn(min = 40.dp))
+            }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Страница " + (page.index + 1), style = MaterialTheme.typography.labelLarge)
-            val first = page.index * page.size + 1
-            Text(first.toString() + "–" + (first + page.tracks.size - 1),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        OutlinedButton(onClick = { onPage(page.index + 1) }, enabled = page.hasNext && !loading) {
-            Text("Далее")
-        }
-    }
-    Box(Modifier.fillMaxWidth().height(4.dp)) {
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        val first = page.index * page.size + 1
+        Text("Страница " + (page.index + 1) + " · " + first + "–" + (first + page.tracks.size - 1),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 24.dp))
     }
 }
 
@@ -114,7 +109,8 @@ fun SavedScreen(saved: List<SavedTrack>, currentId: String?, animatePlayback: Bo
 @Composable
 private fun TrackList(tracks: List<Track>, saved: Map<String, SavedTrack>, currentId: String?,
                       animatePlayback: Boolean, enabled: Boolean, showSize: Boolean,
-                      modifier: Modifier = Modifier.fillMaxSize(), onPlay: (Int) -> Unit) {
+                      modifier: Modifier = Modifier.fillMaxSize(), footer: (@Composable () -> Unit)? = null,
+                      onPlay: (Int) -> Unit) {
     LazyColumn(modifier, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
@@ -154,5 +150,6 @@ private fun TrackList(tracks: List<Track>, saved: Map<String, SavedTrack>, curre
                 }
             }
         }
+        if (footer != null) item(key = "pagination") { footer() }
     }
 }

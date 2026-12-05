@@ -88,7 +88,8 @@ private fun DownloadDetails(report: DownloadReport, active: Boolean, failed: Boo
         }
     }
     val extra = if (active && report.sampledAt > 0) (currentTime - report.sampledAt).coerceAtLeast(0) else 0
-    val stalled = active && report.phase == DownloadPhase.TRANSFERRING && extra >= 3_000
+    val stalled = active && report.phase == DownloadPhase.TRANSFERRING &&
+        (extra >= 3_000 || (report.speed == 0L && report.downloadMs >= 3_000 && report.bytes < report.total))
     val speed = if (stalled) 0 else report.speed
     val eta = if (stalled) -1 else report.etaMs
     val status = when (report.phase) {
@@ -114,7 +115,12 @@ private fun DownloadDetails(report: DownloadReport, active: Boolean, failed: Boo
     if (report.phase != DownloadPhase.QUEUED) {
         Text(formatBytes(report.bytes) + " / " + if (report.total > 0) formatBytes(report.total) else "—",
             style = MaterialTheme.typography.bodyMedium)
-        MetricRow(if (report.phase == DownloadPhase.DONE) "Средняя скорость" else "Скорость",
+        if (report.strategy.isNotEmpty()) {
+            MetricRow("Режим", if (report.strategy == "range") "Блоки · " + report.streams + " пот." else "Один поток")
+            MetricRow("Из кэша / ранее скачано", formatBytes(report.reusedBytes))
+            MetricRow("Передано по сети", formatBytes(report.networkBytes))
+        }
+        MetricRow(if (report.phase == DownloadPhase.DONE) "Средняя скорость сети" else "Скорость сети",
             String.format(Locale.forLanguageTag("ru-RU"), "%.2f МБ/с", speed / (1024.0 * 1024.0)))
         if (active && report.phase == DownloadPhase.TRANSFERRING)
             MetricRow("Осталось", if (eta >= 0) formatTime(eta) else "—")

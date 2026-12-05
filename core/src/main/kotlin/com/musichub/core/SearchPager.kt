@@ -8,7 +8,11 @@ val SEARCH_PAGE_SIZES = listOf(10, DEFAULT_SEARCH_PAGE_SIZE, 30, 50)
 fun searchPageSize(value: Int?): Int = value?.takeIf { it in SEARCH_PAGE_SIZES } ?: DEFAULT_SEARCH_PAGE_SIZE
 
 data class SearchBatch<C : Any>(val tracks: List<Track>, val next: C?)
-data class SearchPage(val index: Int, val size: Int, val tracks: List<Track>, val hasNext: Boolean)
+data class SearchPage(val index: Int, val size: Int, val tracks: List<Track>, val hasNext: Boolean,
+                      val lastIndex: Int? = null)
+
+fun nearbyPageIndices(page: SearchPage): IntRange =
+    maxOf(0, page.index - 2)..minOf(page.index + 2, page.lastIndex ?: if (page.hasNext) Int.MAX_VALUE else page.index)
 
 /** A single search session. Retains metadata only; requests continuation pages on demand. */
 class SearchPager<C : Any>(
@@ -44,6 +48,7 @@ class SearchPager<C : Any>(
         val actual = if (tracks.isEmpty()) 0 else minOf(index, (tracks.size - 1) / size)
         val start = actual * size
         val stop = minOf(start + size, tracks.size)
-        return SearchPage(actual, size, tracks.subList(start, stop).toList(), stop < tracks.size || cursor != null)
+        val last = if (cursor == null) ((tracks.size - 1) / size).coerceAtLeast(0) else null
+        return SearchPage(actual, size, tracks.subList(start, stop).toList(), stop < tracks.size || cursor != null, last)
     }
 }

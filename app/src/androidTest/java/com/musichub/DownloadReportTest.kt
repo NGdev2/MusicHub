@@ -16,7 +16,8 @@ class DownloadReportTest {
         val connected = resolved.copy(phase = DownloadPhase.CONNECTING, phaseAt = 350).at(850)
         assertEquals(500L, connected.connectMs)
         val downloading = connected.copy(phase = DownloadPhase.TRANSFERRING, phaseAt = 850,
-            bytes = 1024, total = 4096, speed = 512, etaMs = 6000, httpStatus = 200).at(2850)
+            bytes = 1024, total = 4096, speed = 512, etaMs = 6000, httpStatus = 206,
+            strategy = "range", streams = 4, reusedBytes = 512, networkBytes = 512).at(2850)
         assertEquals(2000L, downloading.downloadMs)
         assertEquals(25, downloading.percent)
         val restored = DownloadReport.from(downloading.data())

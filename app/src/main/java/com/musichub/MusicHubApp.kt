@@ -10,6 +10,9 @@ import com.musichub.data.Library
 import com.musichub.data.MusicDatabase
 import com.musichub.data.PlayerStore
 import com.musichub.download.Downloads
+import com.musichub.download.AudioDownloadEngine
+import com.musichub.network.AudioPriority
+import com.musichub.player.PlaybackCache
 import com.musichub.extractor.YouTube
 import com.musichub.diagnostics.Diagnostics
 import kotlinx.coroutines.CoroutineScope
@@ -24,7 +27,10 @@ class MusicHubApp : Application() {
     val downloads by lazy { Downloads(this) }
     val settings by lazy { SettingsStore(this) }
     val diagnostics by lazy { Diagnostics(this) }
-    val artwork by lazy { ArtworkStore(this, library, diagnostics) }
+    val audioPriority = AudioPriority()
+    val playbackCache by lazy { PlaybackCache(this, diagnostics) }
+    val audioTransfer by lazy { AudioDownloadEngine(this, playbackCache, audioPriority) }
+    val artwork by lazy { ArtworkStore(this, library, diagnostics, audioPriority) }
 
     override fun onCreate() {
         super.onCreate()
