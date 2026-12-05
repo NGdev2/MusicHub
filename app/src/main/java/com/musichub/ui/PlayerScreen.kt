@@ -16,6 +16,7 @@ import androidx.media3.session.MediaController
 import com.musichub.R
 import com.musichub.core.formatTime
 import com.musichub.core.revealBufferingIndicator
+import com.musichub.core.shouldIndicateBuffering
 import com.musichub.data.SavedTrack
 
 @Composable
@@ -46,7 +47,7 @@ fun MiniPlayer(state: PlaybackUi, saved: Boolean, animatePlayback: Boolean,
 
 @Composable
 fun PlayerScreen(state: PlaybackUi, controller: MediaController?, saved: Map<String, SavedTrack>,
-                 model: MusicViewModel) {
+                 model: MusicViewModel, libraryLoaded: Boolean) {
     val track = state.track
     if (track == null || controller == null) {
         EmptyState("Выберите трек", "Найдите музыку или откройте медиатеку.", R.drawable.ic_wave)
@@ -66,8 +67,8 @@ fun PlayerScreen(state: PlaybackUi, controller: MediaController?, saved: Map<Str
             }
             SeekControls(state, controller)
             PlaybackControls(state, controller)
-            if (state.buffering && !state.error) {
-                BufferingIndicator(track.id, savedTrack != null)
+            if (libraryLoaded && shouldIndicateBuffering(savedTrack != null, state.buffering, state.error)) {
+                BufferingIndicator(track.id)
             }
             if (state.error) Text("Не удалось воспроизвести трек. Нажмите воспроизведение для повтора.",
                 color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
@@ -80,10 +81,10 @@ fun PlayerScreen(state: PlaybackUi, controller: MediaController?, saved: Map<Str
 }
 
 @Composable
-private fun BufferingIndicator(trackId: String, saved: Boolean) {
-    var visible by remember(trackId, saved) { mutableStateOf(false) }
-    LaunchedEffect(trackId, saved) {
-        revealBufferingIndicator(saved) { visible = true }
+private fun BufferingIndicator(trackId: String) {
+    var visible by remember(trackId) { mutableStateOf(false) }
+    LaunchedEffect(trackId) {
+        revealBufferingIndicator { visible = true }
     }
     if (visible) LinearProgressIndicator(Modifier.fillMaxWidth())
 }

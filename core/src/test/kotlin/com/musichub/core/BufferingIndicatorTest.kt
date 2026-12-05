@@ -11,44 +11,43 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class BufferingIndicatorTest {
-    @Test fun briefSavedSeekDoesNotReveal() = runBlocking {
-        var visible = false
-        val job = launch(start = CoroutineStart.UNDISPATCHED) {
-            revealBufferingIndicator(saved = true) { visible = true }
+    @Test fun onlyOnlineBufferingWithoutErrorIsEligible() {
+        for (saved in listOf(false, true)) {
+            for (buffering in listOf(false, true)) {
+                for (error in listOf(false, true)) {
+                    assertEquals(!saved && buffering && !error,
+                        shouldIndicateBuffering(saved, buffering, error))
+                }
+            }
         }
-        delay(100)
-        job.cancelAndJoin()
-        assertFalse(visible)
     }
 
     @Test fun briefOnlineBufferingDoesNotReveal() = runBlocking {
         var visible = false
         val job = launch(start = CoroutineStart.UNDISPATCHED) {
-            revealBufferingIndicator(saved = false) { visible = true }
+            revealBufferingIndicator { visible = true }
         }
         delay(50)
         job.cancelAndJoin()
         assertFalse(visible)
     }
 
-    @Test fun sustainedBufferingRevealsAfterGracePeriod() = runBlocking {
-        for (saved in listOf(true, false)) {
-            var calls = 0
-            val start = System.nanoTime()
-            revealBufferingIndicator(saved) { calls++ }
-            val elapsedMs = (System.nanoTime() - start) / 1_000_000
-            assertEquals(1, calls)
-            assertTrue(elapsedMs >= if (saved) 700 else 300)
-        }
+    @Test fun sustainedOnlineBufferingRevealsAfterGracePeriod() = runBlocking {
+        var calls = 0
+        val start = System.nanoTime()
+        revealBufferingIndicator { calls++ }
+        val elapsedMs = (System.nanoTime() - start) / 1_000_000
+        assertEquals(1, calls)
+        assertTrue(elapsedMs >= 300)
     }
 
-    @Test fun cancelledTrackCannotRevealDuringNewTrack() = runBlocking {
+    @Test fun cancelledOnlineTrackCannotRevealDuringNewTrack() = runBlocking {
         val revealed = mutableListOf<String>()
         val old = launch(start = CoroutineStart.UNDISPATCHED) {
-            revealBufferingIndicator(saved = true) { revealed += "old" }
+            revealBufferingIndicator { revealed += "old" }
         }
         old.cancelAndJoin()
-        revealBufferingIndicator(saved = false) { revealed += "new" }
+        revealBufferingIndicator { revealed += "new" }
         assertEquals(listOf("new"), revealed)
     }
 }

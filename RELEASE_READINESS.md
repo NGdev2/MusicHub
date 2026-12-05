@@ -1,6 +1,14 @@
-# Release readiness — 0.2.10
+# Release readiness — 0.2.11
 
-Status: TRANSIENT BUFFERING INDICATOR SUPPRESSED / LOCAL REGRESSIONS VERIFIED / ANDROID UI ACCEPTANCE PENDING.
+Status: SAVED TRACK BUFFERING INDICATOR REMOVED / LOCAL REGRESSIONS VERIFIED / ANDROID UI ACCEPTANCE PENDING.
+
+## v0.2.11 checks
+
+- Saved tracks never compose the playback-buffering indicator. The initial unknown library state is distinguished from an empty loaded library, avoiding an incorrect online indicator before Room emits its first result. Online tracks keep the cancellable 350 ms delay. Errors, playback state, seek commands and download statistics remain unchanged.
+- 4/4 revised Kotlin coroutine tests passed locally: all eight saved/buffering/error combinations, transient online buffering, sustained online buffering and cancellation across tracks. Verified exact source and annotated test Git blob hashes (6b47b14bcdb1f235d764e8d6be0e3a45f3825521, fe86c3ee4ca6828928eb6d677b487c26449ab1e5). Annotations were removed only in the standalone JVM harness. Prior six independent suites rerun: 59/59. Total 63/63. Simulated installer tests 32/32 and Bash syntax PASS.
+- No new dependencies, permissions, storage migrations or changes to playback and download implementation. Android SDK/Gradle and device unavailable; actual APK compilation and Compose rendering remain unverified. No GitHub Actions run. Acceptance: seek in saved tracks while offline, including during initial library loading; no buffering bar should appear. Verify sustained online buffering and visible playback errors, and confirm active download progress still appears.
+
+## Previous baseline (0.2.10)
 
 ## v0.2.10 checks
 

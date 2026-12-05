@@ -29,7 +29,8 @@ private enum class Tab(val title: String, val heading: String, val icon: Int) {
 
 @Composable
 fun MusicHubScreen(controller: MediaController?, connectionFailed: Boolean, model: MusicViewModel) {
-    val saved by model.saved.collectAsStateWithLifecycle(initialValue = emptyList())
+    val savedRows by model.saved.collectAsStateWithLifecycle(initialValue = null)
+    val saved = savedRows.orEmpty()
     val search by model.search.collectAsStateWithLifecycle()
     val settings by model.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
     val message by model.message.collectAsStateWithLifecycle()
@@ -112,7 +113,8 @@ fun MusicHubScreen(controller: MediaController?, connectionFailed: Boolean, mode
                         settings.searchSort, model::setSearchSort, model::changePage) { queue, index ->
                         controller?.playQueue(queue, index)
                     }
-                    Tab.PLAYER -> PlayerScreen(playback, controller, savedById, model)
+                    Tab.PLAYER -> PlayerScreen(playback, controller, savedById, model,
+                        libraryLoaded = savedRows != null)
                     Tab.SAVED -> SavedScreen(saved, playback.track?.id, animatePlayback, controller != null,
                         settings.librarySort, model::setLibrarySort) { queue, index ->
                         controller?.playQueue(queue, index)

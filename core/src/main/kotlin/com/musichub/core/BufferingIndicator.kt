@@ -2,8 +2,11 @@ package com.musichub.core
 
 import kotlinx.coroutines.delay
 
-/** Suppress transient decoder/seek buffering without delaying actual playback. */
-suspend fun revealBufferingIndicator(saved: Boolean, reveal: () -> Unit) {
-    delay(if (saved) 750L else 350L)
+fun shouldIndicateBuffering(saved: Boolean, buffering: Boolean, error: Boolean): Boolean =
+    !saved && buffering && !error
+
+/** Suppress transient online buffering without delaying actual playback. */
+suspend fun revealBufferingIndicator(reveal: () -> Unit) {
+    delay(350)
     reveal()
 }

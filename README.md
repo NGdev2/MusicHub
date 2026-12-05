@@ -3,6 +3,10 @@
 Android audio player — Kotlin, Compose, Media3, NewPipeExtractor, Room, WorkManager and DataStore.
 Original scope and approved extensions: [REQUIREMENTS.md](REQUIREMENTS.md).
 
+## Version 0.2.11
+
+- Removes the playback-buffering progress bar entirely for saved tracks. Until the saved library has loaded, the indicator also remains hidden. Online tracks retain the 350 ms grace period. Playback errors, real decoder buffering, seeking and download progress are unchanged.
+
 ## Version 0.2.10
 
 - Suppresses brief playback-buffering indicator flashes after a seek: the progress bar appears only after continuous buffering for 750 ms for a saved track or 350 ms for an online track. It disappears when buffering ends, is cancelled on track changes, and remains available for prolonged buffering. The grace period is presentation-only; playback, seek commands, actual buffer state, download progress and errors are unchanged.
