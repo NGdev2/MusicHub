@@ -3,6 +3,10 @@
 Android audio player — Kotlin, Compose, Media3, NewPipeExtractor, Room, WorkManager and DataStore.
 Original scope and approved extensions: [REQUIREMENTS.md](REQUIREMENTS.md).
 
+## Version 0.2.8
+
+- Replaced the previous dark-theme wallpaper with the user-selected maximum-quality 2823 × 5016 WebP (378,182 bytes), preserving the exact file and existing theme behavior. The single bundled resource remains offline and is reused across all screens. A full-size 32-bit decoded bitmap can occupy approximately 54 MiB; device memory and rendering limits still require verification.
+
 ## Version 0.2.7
 
 - The user-selected dark green/purple wave background is bundled as the original 941 × 1672 WebP (5,860 bytes), with no network request or additional dependency. One shared theme layer covers search, player, saved tracks and settings; the image fills the available window while preserving its aspect ratio.

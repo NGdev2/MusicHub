@@ -1,6 +1,15 @@
-# Release readiness — 0.2.7
+# Release readiness — 0.2.8
 
-Status: BUNDLED DARK THEME BACKGROUND IMPLEMENTED IN SOURCE / LOCAL REGRESSIONS VERIFIED / ANDROID UI ACCEPTANCE PENDING.
+Status: MAXIMUM-QUALITY WALLPAPER REPLACED / LOCAL REGRESSIONS VERIFIED / ANDROID UI ACCEPTANCE PENDING.
+
+## v0.2.8 checks
+
+- Decoded the exact selected WebP successfully with Pillow: RGB, 2823 × 5016, 378,182 bytes. Original SHA-256: 7e420176a33f55cd4acbef801fca34fbd2690f0aa214483a03e9db782ee85875. Git blob SHA ed0a97bb5cb2ad3f48e867a676926055da2b8e35 matches the local file; no recompression.
+- Reran all five existing compiled local JVM harnesses: 13/13, 8/8, 5/5, 16/16 and 11/11 methods (53/53 total). Simulated installer tests 32/32 and Bash syntax PASS. Core and installer source unchanged.
+- Replaced the existing drawable-nodpi/hub_background.webp in place. Theme code, light mode, offline behavior and resource identifier unchanged; versionCode incremented to 13.
+- Full-size RGBA decode can occupy approximately 54.02 MiB before renderer overhead; older devices may have texture-size constraints. This is a calculated memory estimate, not measured Android memory usage. Actual APK compilation, on-device rendering and memory profiling remain pending; no Android SDK or phone available here. No GitHub Actions run.
+
+## Previous baseline (0.2.7)
 
 ## v0.2.7 checks
 
