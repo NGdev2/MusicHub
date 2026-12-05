@@ -3,6 +3,16 @@
 Android audio player — Kotlin, Compose, Media3, NewPipeExtractor, Room, WorkManager and DataStore.
 Original scope and approved extensions: [REQUIREMENTS.md](REQUIREMENTS.md).
 
+## Version 0.2.4
+
+- The pinned NewPipeExtractor remains the primary audio resolver. Generic unavailable/client-rejected responses may trigger one local anonymous WEB watch-page resolution. The fallback requires an explicit OK response for the exact video ID and a non-DRM, non-live, separate HTTPS audio format. It never uses account cookies, replaces the selected track, or attempts to bypass private, login, paid, premium, geographic, age or bot restrictions. Public pages without compatible direct audio (including SABR-only responses) still fail gracefully. Uses the JSON parser already required by NewPipe and its existing signature utilities.
+- Exported diagnostics include `audio.webFallback` with an anonymous track hash and outcome: ATTEMPT, RESOLVED, NO_RESPONSE, NOT_PUBLIC, NO_DIRECT_AUDIO or FAILED. RESOLVED means a URL was obtained, not that playback was verified.
+- Search sorting applies within the current page: relevance (default), title ascending/descending, channel, duration ascending/descending. The pinned extractor does not implement a global YouTube sort parameter.
+- Saved library sorting applies to all saved tracks: newest (default), oldest, title, channel, duration and file size. Each list's order is persisted independently. Selecting a track uses the displayed order for its new queue; sorting does not modify an existing playback queue.
+- No new third-party artifacts or Android permissions. The same nanojson revision already used by NewPipe is explicitly added to the extractor's compile classpath. No Room schema changes or deletion of saved audio.
+
+The specific incident video ID `y_WxfQFc414` played in an anonymous browser but was refused by the primary extractor. The fallback is implemented; its live availability for that video has not been verified. Reproduce on a device and export the log if the track still fails.
+
 ## Version 0.2.3
 
 - Search page controls are a footer after the last result, with the current page and up to two neighbors in each direction. Direct jumps request missing continuation pages only as needed and stop at the actual last page.

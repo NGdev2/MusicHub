@@ -1,6 +1,18 @@
-# Release readiness — 0.2.3
+# Release readiness — 0.2.4
 
-Status: ADAPTIVE RANGE DOWNLOADS AND FOOTER PAGINATION IMPLEMENTED IN SOURCE / LOCAL REGRESSIONS VERIFIED / ANDROID BUILD AND LIVE SERVER ACCEPTANCE PENDING.
+Status: PUBLIC WEB FALLBACK AND SORTING IMPLEMENTED IN SOURCE / LOCAL CORE REGRESSIONS VERIFIED / ANDROID BUILD AND LIVE INCIDENT VERIFICATION PENDING.
+
+## v0.2.4 checks
+
+- 10/10 new local Kotlin JVM methods passed with the exact production and test blobs: eligible fallback, original source preservation, restricted-content exclusion, cancellation, same-ID public response guard, bounded embedded-JSON extraction, audio URL/MIME validation, sorting stability, duration/size/date ordering and preference validation.
+- 42/42 prior independent JVM methods rerun using the existing local compiled harnesses (13 basic core, 8 metrics/log, 5 access errors, 16 range/pagination). Total 52/52. Simulated installer regressions 32/32 and Bash syntax PASS.
+- Verified the pinned NewPipeExtractor v0.27.1 public JavaScript player-manager signatures, search factory (sortFilter is unused), nanojson revision e9d656ddb49a412a5a0a5d5ef20ca7ef09549996 and JsonObject accessors in their upstream sources. Same existing JSON dependency now explicitly on the compile classpath; no additional library artifacts intended.
+- Added four extractor JSON-fixture tests covering audio-only candidate selection, DRM/host filtering, public playability and same-video guard, missing direct audio, and recovery from an unusable format; added opt-in exact-video live test and extended Android DataStore persistence assertions. These tests are authored but not executed here: Android SDK/Gradle and the pinned dependency artifacts are unavailable, and DNS resolution for YouTube fails. No GitHub Actions run.
+- Decisions: one bounded anonymous watch-page fallback (6 MiB decompressed response cap, 15 s HTTP call timeout; existing upstream signature handling may make additional requests). Uses only permitted same-ID, direct audio candidates; no authenticated session, DRM, restriction bypass, third-party proxy, alternate ID, or video download. The WEB client may expose only SABR or no usable audio URL, so this is not a guaranteed repair of the user-reported video. The diagnostic RESOLVED event only reports obtaining a URL.
+- Search sorting is local to the current page to retain lazy pagination; saved sorting covers the entire offline library. Defaults preserve old behavior. No Room changes. Existing queues remain unchanged until the user selects a track.
+- Device acceptance: run make check / make run / make device-test. Verify all sort modes, persistence after restart, queue index for reordered results and uninterrupted playing track during sorting. Test the incident video in the app, compare with a known-working track and an offline file, and inspect audio.webFallback events in exported logs. The exact-video test is available using make live-test MUSICHUB_LIVE_QUERY="music" MUSICHUB_LIVE_VIDEO_ID=y_WxfQFc414. The real Android APK and live extraction remain unverified.
+
+## Previous baseline (0.2.3)
 
 ## v0.2.3 checks
 

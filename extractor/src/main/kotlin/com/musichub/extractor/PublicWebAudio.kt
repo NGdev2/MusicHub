@@ -16,7 +16,6 @@ import okhttp3.Request
 import org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
 import org.schabi.newpipe.extractor.utils.Parser
 import java.io.ByteArrayOutputStream
-import java.io.IOException
 import java.util.concurrent.CancellationException
 import java.util.concurrent.TimeUnit
 
