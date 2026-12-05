@@ -16,17 +16,12 @@ import com.musichub.core.TransferMeter
 import com.musichub.core.copyAudio
 import com.musichub.extractor.YouTube
 import com.musichub.musicHub
+import com.musichub.network.consume
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.Call
 import okhttp3.Request
-import okhttp3.Response
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -125,7 +120,14 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 transition(DownloadPhase.RESOLVING)
             }
             transition(DownloadPhase.ARTWORK)
-            app.artwork.load(track.id)
+            if (!app.artwork.ensureSavedCover(track.id)) {
+                log("download.artworkDeferred")
+                try {
+                    app.downloads.ensureCover(track.id)
+                } catch (error: Exception) {
+                    log("download.artworkEnqueueFailed", error)
+                }
+            }
             transition(DownloadPhase.DONE, publish = false)
             report = report.copy(total = copied, finishedAt = System.currentTimeMillis())
             log("download.completed")
@@ -166,20 +168,4 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         if (Build.VERSION.SDK_INT >= 29)
             ForegroundInfo(notificationId, notification(title), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         else ForegroundInfo(notificationId, notification(title))
-}
-
-/** Cancels the underlying socket even if a blocking body read is in progress. */
-private suspend fun <T> Call.consume(block: suspend (Response) -> T): T = coroutineScope {
-    val cancellation = launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
-        try {
-            awaitCancellation()
-        } finally {
-            this@consume.cancel()
-        }
-    }
-    try {
-        execute().use { block(it) }
-    } finally {
-        cancellation.cancel()
-    }
 }

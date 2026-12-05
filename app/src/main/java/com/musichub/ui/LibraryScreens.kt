@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,6 +19,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.musichub.R
+import com.musichub.core.SearchPage
 import com.musichub.core.Track
 import com.musichub.core.formatBytes
 import com.musichub.core.formatTime
@@ -26,7 +28,8 @@ import com.musichub.data.SavedTrack
 @Composable
 fun SearchScreen(query: String, onQuery: (String) -> Unit, onSearch: () -> Unit,
                  state: SearchState, saved: Map<String, SavedTrack>, currentId: String?,
-                 enabled: Boolean, onPlay: (List<Track>, Int) -> Unit) {
+                 animatePlayback: Boolean, enabled: Boolean, onPage: (Int) -> Unit,
+                 onPlay: (List<Track>, Int) -> Unit) {
     val focus = LocalFocusManager.current
     val submit = { focus.clearFocus(); onSearch() }
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
@@ -50,14 +53,45 @@ fun SearchScreen(query: String, onQuery: (String) -> Unit, onSearch: () -> Unit,
         }
         SearchState.Offline -> EmptyState("Нет подключения", "Сохранённые треки доступны офлайн.", R.drawable.ic_download, onSearch)
         SearchState.Failed -> EmptyState("Ошибка поиска", "Проверьте соединение и повторите запрос.", R.drawable.ic_search, onSearch)
-        is SearchState.Results -> if (state.tracks.isEmpty()) {
+        is SearchState.Results -> if (state.page.tracks.isEmpty()) {
             EmptyState("Ничего не найдено", "Попробуйте другой запрос.", R.drawable.ic_search)
-        } else TrackList(state.tracks, saved, currentId, enabled, false) { onPlay(state.tracks, it) }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                SearchPagination(state.page, state.loading, onPage)
+                key(state.page.index, state.page.size) {
+                    TrackList(state.page.tracks, saved, currentId, animatePlayback, enabled, false,
+                        modifier = Modifier.weight(1f).fillMaxWidth()) { onPlay(state.page.tracks, it) }
+                }
+            }
+        }
     }
 }
 
 @Composable
-fun SavedScreen(saved: List<SavedTrack>, currentId: String?, enabled: Boolean, onPlay: (Int) -> Unit) {
+private fun SearchPagination(page: SearchPage, loading: Boolean, onPage: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        OutlinedButton(onClick = { onPage(page.index - 1) }, enabled = page.index > 0 && !loading) {
+            Text("Назад")
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Страница " + (page.index + 1), style = MaterialTheme.typography.labelLarge)
+            val first = page.index * page.size + 1
+            Text(first.toString() + "–" + (first + page.tracks.size - 1),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        OutlinedButton(onClick = { onPage(page.index + 1) }, enabled = page.hasNext && !loading) {
+            Text("Далее")
+        }
+    }
+    Box(Modifier.fillMaxWidth().height(4.dp)) {
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+fun SavedScreen(saved: List<SavedTrack>, currentId: String?, animatePlayback: Boolean,
+                enabled: Boolean, onPlay: (Int) -> Unit) {
     Surface(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
         shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer) {
         Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically,
@@ -73,13 +107,15 @@ fun SavedScreen(saved: List<SavedTrack>, currentId: String?, enabled: Boolean, o
         }
     }
     if (saved.isEmpty()) EmptyState("Медиатека пуста", "Сохраните любимую музыку в плеере.", R.drawable.ic_download)
-    else TrackList(saved.map { it.track() }, saved.associateBy { it.id }, currentId, enabled, true, onPlay)
+    else TrackList(saved.map { it.track() }, saved.associateBy { it.id }, currentId,
+        animatePlayback, enabled, true, onPlay = onPlay)
 }
 
 @Composable
 private fun TrackList(tracks: List<Track>, saved: Map<String, SavedTrack>, currentId: String?,
-                      enabled: Boolean, showSize: Boolean, onPlay: (Int) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                      animatePlayback: Boolean, enabled: Boolean, showSize: Boolean,
+                      modifier: Modifier = Modifier.fillMaxSize(), onPlay: (Int) -> Unit) {
+    LazyColumn(modifier, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
             val local = saved[track.id]
@@ -89,11 +125,13 @@ private fun TrackList(tracks: List<Track>, saved: Map<String, SavedTrack>, curre
             Row(Modifier.fillMaxWidth().clip(shape).clickable(enabled = enabled) { onPlay(index) }
                 .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(shape = RoundedCornerShape(13.dp),
-                    color = if (active) scheme.primaryContainer else scheme.surfaceContainer) {
-                    Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
-                        HubIcon(if (active) R.drawable.ic_wave else R.drawable.ic_music, null,
-                            Modifier.size(24.dp), if (active) scheme.primary else scheme.onSurfaceVariant)
+                Box(Modifier.size(52.dp)) {
+                    Artwork(track, local != null, Modifier.fillMaxSize(), corner = 12.dp, large = false)
+                    if (active) Surface(
+                        modifier = Modifier.align(Alignment.BottomEnd),
+                        shape = RoundedCornerShape(8.dp), color = scheme.surface.copy(alpha = 0.9f)
+                    ) {
+                        PlaybackIndicator(animatePlayback, Modifier.padding(4.dp).size(20.dp, 14.dp))
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {

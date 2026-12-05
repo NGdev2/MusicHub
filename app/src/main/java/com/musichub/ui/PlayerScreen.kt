@@ -18,7 +18,8 @@ import com.musichub.core.formatTime
 import com.musichub.data.SavedTrack
 
 @Composable
-fun MiniPlayer(state: PlaybackUi, saved: Boolean, open: () -> Unit, toggle: () -> Unit, next: () -> Unit) {
+fun MiniPlayer(state: PlaybackUi, saved: Boolean, animatePlayback: Boolean,
+               open: () -> Unit, toggle: () -> Unit, next: () -> Unit) {
     val track = state.track ?: return
     Surface(onClick = open, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
         shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -31,6 +32,7 @@ fun MiniPlayer(state: PlaybackUi, saved: Boolean, open: () -> Unit, toggle: () -
                 Text(track.channel, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            PlaybackIndicator(animatePlayback, Modifier.size(24.dp, 18.dp))
             IconButton(onClick = toggle) {
                 HubIcon(if (state.playing) R.drawable.ic_pause else R.drawable.ic_play,
                     if (state.playing) "Пауза" else "Воспроизвести")

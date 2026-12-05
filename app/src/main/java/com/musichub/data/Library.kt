@@ -66,19 +66,31 @@ class Library(private val directory: File, private val dao: SavedDao) {
         return File(directory, id + ".jpg")
     }
 
-    suspend fun saveCover(id: String, bytes: ByteArray) = withContext(Dispatchers.IO) {
+    suspend fun saveCover(id: String, bytes: ByteArray, replaceInvalid: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         require(bytes.isNotEmpty() && bytes.size <= 512 * 1024)
         mutations.withLock {
-            if (localFile(id) == null) return@withLock
+            if (localFile(id) == null) return@withLock false
             val target = coverFile(id)
-            if (target.isFile && target.length() > 0) return@withLock
+            if (!replaceInvalid && target.isFile && target.length() in 1..512 * 1024L) return@withLock true
             val temporary = temporaryFile(id)
             try {
                 temporary.writeBytes(bytes)
                 if (!temporary.renameTo(target)) throw IOException("Cannot save cover")
+                true
             } finally {
                 temporary.delete()
             }
+        }
+    }
+
+    suspend fun missingCoverIds(): List<String> = withContext(Dispatchers.IO) {
+        mutations.withLock {
+            dao.all().filter { entry ->
+                val audio = file(entry.id)
+                val cover = coverFile(entry.id)
+                audio.isFile && audio.length() == entry.sizeBytes &&
+                    (!cover.isFile || cover.length() !in 1..512 * 1024L)
+            }.map { it.id }
         }
     }
 

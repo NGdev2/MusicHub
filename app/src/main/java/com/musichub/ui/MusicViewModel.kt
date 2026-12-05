@@ -7,7 +7,10 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.musichub.core.SearchPage
+import com.musichub.core.SearchPager
 import com.musichub.core.Track
+import com.musichub.core.searchPageSize
 import com.musichub.core.estimateBytes
 import com.musichub.data.AppTheme
 import com.musichub.extractor.YouTube
@@ -15,6 +18,7 @@ import com.musichub.musicHub
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -25,12 +29,13 @@ sealed interface SearchState {
     data object Loading : SearchState
     data object Offline : SearchState
     data object Failed : SearchState
-    data class Results(val tracks: List<Track>) : SearchState
+    data class Results(val page: SearchPage, val loading: Boolean = false) : SearchState
 }
 
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application.musicHub
     private var searchJob: Job? = null
+    private var searchSession: SearchPager<*>? = null
     private val _search = MutableStateFlow<SearchState>(SearchState.Initial)
     val search = _search.asStateFlow()
     val saved = app.library.tracks
@@ -38,31 +43,55 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val _message = MutableStateFlow<String?>(null)
     val message = _message.asStateFlow()
 
-    fun search(query: String) {
+    fun search(query: String, size: Int) {
         searchJob?.cancel()
+        searchSession = null
         if (query.isBlank()) {
             _search.value = SearchState.Initial
             return
         }
+        if (!online()) {
+            _search.value = SearchState.Offline
+            app.diagnostics.log("search.offline")
+            return
+        }
+        searchSession = YouTube.searchSession(query)
+        loadPage(0, searchPageSize(size), retain = false)
+    }
+
+    fun changePage(index: Int) {
+        val current = _search.value as? SearchState.Results ?: return
+        if (current.loading || index < 0 ||
+            index > current.page.index + 1 ||
+            (index > current.page.index && !current.page.hasNext)) return
+        loadPage(index, current.page.size)
+    }
+
+    private fun loadPage(index: Int, size: Int, retain: Boolean = true) {
+        val session = searchSession ?: return
+        searchJob?.cancel()
+        val previous = (_search.value as? SearchState.Results)?.takeIf { retain && it.page.size == size }
+        _search.value = previous?.copy(loading = true) ?: SearchState.Loading
         searchJob = viewModelScope.launch {
-            if (!online()) {
-                _search.value = SearchState.Offline
-                app.diagnostics.log("search.offline")
-                return@launch
-            }
-            _search.value = SearchState.Loading
             val started = android.os.SystemClock.elapsedRealtime()
             try {
-                val tracks = withContext(Dispatchers.IO) { YouTube.search(query) }
-                _search.value = SearchState.Results(tracks)
-                app.diagnostics.log("search.completed", mapOf("results" to tracks.size.toLong(),
+                val page = withContext(Dispatchers.IO) { session.page(index, size) { ensureActive() } }
+                _search.value = SearchState.Results(page)
+                app.diagnostics.log("search.completed", mapOf("results" to page.tracks.size.toLong(),
+                    "page" to (page.index + 1).toLong(), "pageSize" to size.toLong(),
                     "elapsedMs" to android.os.SystemClock.elapsedRealtime() - started))
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 app.diagnostics.log("search.failed",
-                    mapOf("elapsedMs" to android.os.SystemClock.elapsedRealtime() - started), error = error)
-                _search.value = if (online()) SearchState.Failed else SearchState.Offline
+                    mapOf("page" to (index + 1).toLong(), "elapsedMs" to android.os.SystemClock.elapsedRealtime() - started),
+                    error = error)
+                if (previous != null) {
+                    _search.value = previous.copy(loading = false)
+                    _message.value = if (online()) "Не удалось загрузить страницу" else "Нет подключения к интернету"
+                } else {
+                    _search.value = if (online()) SearchState.Failed else SearchState.Offline
+                }
             }
         }
     }
@@ -106,6 +135,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun setTheme(theme: AppTheme) = settingAction { app.settings.setTheme(theme) }
 
     fun setAutoSave(enabled: Boolean) = settingAction { app.settings.setAutoSave(enabled) }
+
+    fun setSearchPageSize(size: Int) = settingAction {
+        val normalized = searchPageSize(size)
+        app.settings.setSearchPageSize(normalized)
+        if (searchSession != null) loadPage(0, normalized, retain = false)
+    }
 
     fun exportLogs(uri: Uri) = settingAction {
         app.diagnostics.export(uri)

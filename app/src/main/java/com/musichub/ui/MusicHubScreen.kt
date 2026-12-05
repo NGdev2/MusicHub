@@ -39,6 +39,8 @@ fun MusicHubScreen(controller: MediaController?, connectionFailed: Boolean, mode
     var playback by remember(controller) { mutableStateOf(PlaybackUi()) }
     val savedById = remember(saved) { saved.associateBy { it.id } }
     val lifecycleOwner = LocalLifecycleOwner.current
+    val lifecycleState by lifecycleOwner.lifecycle.currentStateFlow.collectAsState()
+    val animatePlayback = playback.audible && lifecycleState.isAtLeast(Lifecycle.State.STARTED)
 
     BackHandler(enabled = settingsOpen) { settingsOpen = false }
     LaunchedEffect(controller, lifecycleOwner) {
@@ -80,7 +82,7 @@ fun MusicHubScreen(controller: MediaController?, connectionFailed: Boolean, mode
                 if (!settingsOpen) Column {
                     val current = playback.track
                     if (tab != Tab.PLAYER && current != null && controller != null) {
-                        MiniPlayer(playback, current.id in savedById, { tab = Tab.PLAYER },
+                        MiniPlayer(playback, current.id in savedById, animatePlayback, { tab = Tab.PLAYER },
                             controller::togglePlayback) { controller.seekToNextMediaItem() }
                     }
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
@@ -101,12 +103,13 @@ fun MusicHubScreen(controller: MediaController?, connectionFailed: Boolean, mode
                     color = MaterialTheme.colorScheme.error)
                 if (settingsOpen) SettingsScreen(settings, model)
                 else when (tab) {
-                    Tab.SEARCH -> SearchScreen(query, { query = it }, { model.search(query) }, search,
-                        savedById, playback.track?.id, controller != null) { queue, index ->
+                    Tab.SEARCH -> SearchScreen(query, { query = it }, { model.search(query, settings.searchPageSize) },
+                        search, savedById, playback.track?.id, animatePlayback, controller != null,
+                        model::changePage) { queue, index ->
                         controller?.playQueue(queue, index)
                     }
                     Tab.PLAYER -> PlayerScreen(playback, controller, savedById, model)
-                    Tab.SAVED -> SavedScreen(saved, playback.track?.id, controller != null) { index ->
+                    Tab.SAVED -> SavedScreen(saved, playback.track?.id, animatePlayback, controller != null) { index ->
                         controller?.playQueue(saved.map { it.track() }, index)
                     }
                 }

@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.musichub.R
+import com.musichub.core.SEARCH_PAGE_SIZES
 import com.musichub.data.AppSettings
 import com.musichub.data.AppTheme
 import java.time.LocalDateTime
@@ -42,6 +43,18 @@ fun SettingsScreen(settings: AppSettings, model: MusicViewModel) {
                     RadioButton(selected = settings.theme == theme, onClick = null)
                 }
             }
+        }
+        SettingsGroup("Поиск") {
+            Text("Треков на странице", style = MaterialTheme.typography.titleSmall)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SEARCH_PAGE_SIZES.forEach { size ->
+                    FilterChip(selected = settings.searchPageSize == size,
+                        onClick = { if (settings.searchPageSize != size) model.setSearchPageSize(size) },
+                        label = { Text(size.toString()) })
+                }
+            }
+            Text("Следующие результаты загружаются при переходе на новую страницу.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         SettingsGroup("Загрузки") {
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),

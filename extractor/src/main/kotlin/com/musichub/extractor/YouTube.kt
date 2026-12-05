@@ -1,12 +1,18 @@
 package com.musichub.extractor
 
 import com.musichub.core.AudioSource
+import com.musichub.core.DEFAULT_SEARCH_PAGE_SIZE
+import com.musichub.core.SearchBatch
+import com.musichub.core.SearchPager
 import com.musichub.core.Track
 import com.musichub.core.directAudioSource
 import com.musichub.core.isTrackId
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.ListExtractor
 import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
@@ -49,20 +55,35 @@ object YouTube {
 
     init { NewPipe.init(HttpDownloader(httpClient)) }
 
-    fun search(query: String): List<Track> {
-        if (query.isBlank()) return emptyList()
-        val items = try {
-            val extractor = ServiceList.YouTube.getSearchExtractor(query.trim(), listOf("videos"), "")
-            extractor.fetchPage()
-            extractor.initialPage.items
-        } catch (_: SearchExtractor.NothingFoundException) {
-            return emptyList()
-        }
-        return items.filterIsInstance<StreamInfoItem>().mapNotNull { item ->
+    fun search(query: String): List<Track> = searchSession(query).page(0, DEFAULT_SEARCH_PAGE_SIZE).tracks
+
+    fun searchSession(query: String): SearchPager<*> {
+        var extractor: SearchExtractor? = null
+        return SearchPager<Page>(
+            first = {
+                if (query.isBlank()) SearchBatch(emptyList(), null)
+                else try {
+                    val search = ServiceList.YouTube.getSearchExtractor(query.trim(), listOf("videos"), "")
+                    search.fetchPage()
+                    val batch = search.initialPage.toBatch()
+                    extractor = search
+                    batch
+                } catch (_: SearchExtractor.NothingFoundException) {
+                    SearchBatch(emptyList(), null)
+                }
+            },
+            next = { page -> checkNotNull(extractor).getPage(page).toBatch() },
+            cursorKey = { page -> page.id ?: page.url.orEmpty() }
+        )
+    }
+
+    private fun ListExtractor.InfoItemsPage<InfoItem>.toBatch(): SearchBatch<Page> {
+        val tracks = items.filterIsInstance<StreamInfoItem>().mapNotNull { item ->
             val id = runCatching { ServiceList.YouTube.streamLHFactory.getId(item.url) }.getOrNull()
-            if (id == null || !isTrackId(id) || item.duration <= 0) null
+            if (id == null || !isTrackId(id) || item.duration <= 0 || item.duration > Long.MAX_VALUE / 1000) null
             else Track(id, item.name.orEmpty(), item.uploaderName.orEmpty(), item.duration * 1000)
-        }.distinctBy { it.id }
+        }
+        return SearchBatch(tracks, nextPage?.takeIf { Page.isValid(it) })
     }
 
     fun audio(id: String): AudioSource {

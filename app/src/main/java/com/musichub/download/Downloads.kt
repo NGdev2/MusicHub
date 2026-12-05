@@ -2,6 +2,7 @@ package com.musichub.download
 
 import android.content.Context
 import androidx.core.content.ContextCompat
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -10,8 +11,10 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.musichub.core.Track
+import com.musichub.core.isTrackId
 import com.musichub.musicHub
 import kotlinx.coroutines.flow.Flow
+import java.util.concurrent.TimeUnit
 
 class Downloads(private val context: Context) {
     private val manager = WorkManager.getInstance(context)
@@ -35,6 +38,16 @@ class Downloads(private val context: Context) {
                 context.musicHub.diagnostics.log("download.enqueue.failed", labels = job, error = error)
             }
         }, ContextCompat.getMainExecutor(context))
+    }
+
+    fun ensureCover(id: String) {
+        require(isTrackId(id))
+        val request = OneTimeWorkRequestBuilder<CoverWorker>()
+            .setInputData(workDataOf("id" to id))
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+        manager.enqueueUniqueWork("cover:" + id, ExistingWorkPolicy.KEEP, request)
     }
 
     private fun name(id: String) = "audio:" + id

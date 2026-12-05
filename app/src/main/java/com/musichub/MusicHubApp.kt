@@ -24,7 +24,7 @@ class MusicHubApp : Application() {
     val downloads by lazy { Downloads(this) }
     val settings by lazy { SettingsStore(this) }
     val diagnostics by lazy { Diagnostics(this) }
-    val artwork by lazy { ArtworkStore(library, diagnostics) }
+    val artwork by lazy { ArtworkStore(this, library, diagnostics) }
 
     override fun onCreate() {
         super.onCreate()
@@ -39,6 +39,7 @@ class MusicHubApp : Application() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 library.reconcile()
+                library.missingCoverIds().forEach(downloads::ensureCover)
             } catch (error: Exception) {
                 diagnostics.log("library.reconcile.failed", error = error)
             }

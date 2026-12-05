@@ -17,7 +17,8 @@ data class PlaybackUi(
     val next: Boolean = false,
     val repeat: Int = Player.REPEAT_MODE_OFF,
     val shuffle: Boolean = false,
-    val error: Boolean = false
+    val error: Boolean = false,
+    val audible: Boolean = false
 )
 
 fun MediaController.snapshot(): PlaybackUi {
@@ -26,7 +27,7 @@ fun MediaController.snapshot(): PlaybackUi {
     return PlaybackUi(track, currentPosition.coerceIn(0, duration), duration,
         playWhenReady && playbackState != Player.STATE_ENDED,
         playbackState == Player.STATE_BUFFERING, hasPreviousMediaItem(), hasNextMediaItem(),
-        repeatMode, shuffleModeEnabled, playerError != null)
+        repeatMode, shuffleModeEnabled, playerError != null, isPlaying)
 }
 
 fun MediaController.togglePlayback() {

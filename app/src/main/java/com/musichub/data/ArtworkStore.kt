@@ -1,65 +1,106 @@
 package com.musichub.data
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.util.LruCache
 import com.musichub.core.artworkUrl
 import com.musichub.diagnostics.Diagnostics
 import com.musichub.extractor.YouTube
+import com.musichub.network.consume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import okhttp3.Cache
+import okhttp3.CacheControl
 import okhttp3.Request
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-class ArtworkStore(private val library: Library, private val diagnostics: Diagnostics) {
-    private val client = YouTube.httpClient.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
-    private val mutex = Mutex()
+class ArtworkStore(context: Context, private val library: Library, private val diagnostics: Diagnostics) {
+    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
+    private val client = YouTube.httpClient.newBuilder()
+        .cache(Cache(File(context.cacheDir, "artwork-http"), 24L * 1024 * 1024))
+        .callTimeout(8, TimeUnit.SECONDS)
+        .build()
+    private val locks = Array(64) { Mutex() }
+    private val downloads = Semaphore(4)
     private val cache = object : LruCache<String, ByteArray>(8 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ByteArray): Int = value.size
     }
 
-    suspend fun load(id: String): Bitmap? = withContext(Dispatchers.IO) {
+    private data class ImageResult(val bitmap: Bitmap, val persisted: Boolean)
+
+    suspend fun load(id: String, targetPx: Int = 768, persist: Boolean = false): Bitmap? =
+        loadResult(id, targetPx, persist)?.bitmap
+
+    suspend fun ensureSavedCover(id: String): Boolean = withContext(Dispatchers.IO) {
         try {
-            mutex.withLock {
-                val local = library.coverFile(id)
-                var bytes = local.takeIf { it.isFile && it.length() in 1..MAX_BYTES.toLong() }
-                    ?.let { runCatching { it.readBytes() }.getOrNull() } ?: cache.get(id)
-                var bitmap = bytes?.let(::decode)
-                if (bitmap == null) {
-                    local.delete()
-                    cache.remove(id)
-                    bytes = download(id)
-                    bitmap = decode(bytes) ?: throw IOException("Invalid artwork image")
-                }
-                ensureActive()
-                val encoded = checkNotNull(bytes)
-                cache.put(id, encoded)
-                if (!local.isFile && library.localFile(id) != null) {
-                    try {
-                        library.saveCover(id, encoded)
-                    } catch (error: IOException) {
-                        diagnostics.log("artwork.persist.failed", error = error)
-                    }
-                }
-                bitmap
-            }
+            if (library.localFile(id) == null) return@withContext true
+            loadResult(id, 192, true)?.persisted == true || library.localFile(id) == null
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            diagnostics.log("artwork.failed", error = error)
-            null
+            diagnostics.log("artwork.ensure.failed", error = error)
+            false
         }
     }
 
-    private fun download(id: String): ByteArray {
-        val request = Request.Builder().url(artworkUrl(id)).header("User-Agent", YouTube.USER_AGENT).build()
-        return client.newCall(request).execute().use { response ->
+    private suspend fun loadResult(id: String, targetPx: Int, persist: Boolean): ImageResult? =
+        withContext(Dispatchers.IO) {
+            try {
+                locks[(id.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
+                    val local = library.coverFile(id)
+                    var bytes = local.takeIf { it.isFile && it.length() in 1..MAX_BYTES.toLong() }
+                        ?.let { runCatching { it.readBytes() }.getOrNull() }
+                    val diskBitmap = bytes?.let { decode(it, targetPx) }
+                    var bitmap = diskBitmap
+                    if (bitmap == null) {
+                        bytes = cache.get(id)
+                        bitmap = bytes?.let { decode(it, targetPx) }
+                    }
+                    if (bitmap == null) {
+                        cache.remove(id)
+                        bytes = download(id) ?: return@withLock null
+                        bitmap = decode(bytes, targetPx) ?: throw IOException("Invalid artwork image")
+                    }
+                    ensureActive()
+                    val encoded = checkNotNull(bytes)
+                    cache.put(id, encoded)
+                    var persisted = diskBitmap != null
+                    if (persist && !persisted) {
+                        try {
+                            persisted = library.saveCover(id, encoded, replaceInvalid = local.exists())
+                        } catch (error: IOException) {
+                            diagnostics.log("artwork.persist.failed", error = error)
+                        }
+                    }
+                    ImageResult(checkNotNull(bitmap), persisted)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                diagnostics.log("artwork.failed", error = error)
+                null
+            }
+        }
+
+    private suspend fun download(id: String): ByteArray? = downloads.withPermit {
+        val online = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        val builder = Request.Builder().url(artworkUrl(id)).header("User-Agent", YouTube.USER_AGENT)
+        if (!online) builder.cacheControl(CacheControl.FORCE_CACHE)
+        client.newCall(builder.build()).consume { response ->
+            if (!online && response.code == 504) return@consume null
             val body = response.body
             if (!response.isSuccessful || body == null || body.contentLength() > MAX_BYTES ||
                 body.contentType()?.type != "image") throw IOException("Invalid artwork response")
@@ -77,12 +118,14 @@ class ArtworkStore(private val library: Library, private val diagnostics: Diagno
         }
     }
 
-    private fun decode(bytes: ByteArray): Bitmap? {
+    private fun decode(bytes: ByteArray, targetPx: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth !in 1..2048 || bounds.outHeight !in 1..2048) return null
+        val target = targetPx.coerceIn(128, 1024)
         val options = BitmapFactory.Options().apply {
-            inSampleSize = if (maxOf(bounds.outWidth, bounds.outHeight) > 1024) 2 else 1
+            inSampleSize = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (inSampleSize * 2) >= target) inSampleSize *= 2
         }
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
     }

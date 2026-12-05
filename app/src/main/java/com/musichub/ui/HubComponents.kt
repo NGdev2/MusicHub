@@ -7,6 +7,12 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -16,18 +22,25 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.musichub.R
 import com.musichub.core.Track
 import com.musichub.musicHub
+import kotlin.math.PI
+import kotlin.math.sin
 
 @Composable
 fun HubIcon(@DrawableRes icon: Int, description: String?, modifier: Modifier = Modifier,
@@ -39,19 +52,45 @@ fun HubIcon(@DrawableRes icon: Int, description: String?, modifier: Modifier = M
 fun Artwork(track: Track, saved: Boolean, modifier: Modifier = Modifier,
             corner: androidx.compose.ui.unit.Dp = 22.dp, large: Boolean = true) {
     val store = LocalContext.current.musicHub.artwork
-    val bitmap by produceState<Bitmap?>(null, track.id, saved) {
-        value = null
-        value = store.load(track.id)
+    val bitmap by key(track.id, saved, large) {
+        produceState<Bitmap?>(null) {
+            value = store.load(track.id, targetPx = if (large) 768 else 192, persist = saved)
+        }
     }
     val scheme = MaterialTheme.colorScheme
     val image = bitmap
     Box(modifier.clip(RoundedCornerShape(corner)).background(
         Brush.linearGradient(listOf(scheme.primaryContainer, scheme.surfaceContainerHigh))),
         contentAlignment = Alignment.Center) {
-        if (image != null) Image(image.asImageBitmap(), "Обложка трека", Modifier.fillMaxSize(),
+        if (image != null) Image(image.asImageBitmap(), if (large) "Обложка трека" else null, Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop)
         else HubIcon(R.drawable.ic_wave, null, Modifier.size(if (large) 64.dp else 24.dp),
             tint = scheme.onPrimaryContainer)
+    }
+}
+
+/** Decorative indicator; it never reads or processes audio samples. */
+@Composable
+fun PlaybackIndicator(running: Boolean, modifier: Modifier = Modifier.size(24.dp, 18.dp)) {
+    val phase = if (running) {
+        val transition = rememberInfiniteTransition(label = "playback")
+        transition.animateFloat(0f, 1f,
+            animationSpec = infiniteRepeatable(tween(1_200, easing = LinearEasing)), label = "bars")
+    } else null
+    val color = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Canvas(modifier.semantics {
+        contentDescription = if (running) "Воспроизводится" else "Текущий трек"
+    }) {
+        val gap = size.width / 13f
+        val width = (size.width - 4 * gap) / 5
+        val time = phase?.value
+        for (index in 0 until 5) {
+            val level = if (time == null) 0.3f + 0.25f * (2 - kotlin.math.abs(2 - index))
+            else (0.24 + 0.76 * (0.5 + 0.5 * sin(2 * PI * (time * (1 + index % 2) + index * 0.19)))).toFloat()
+            val height = size.height * level
+            drawRoundRect(color, Offset(index * (width + gap), (size.height - height) / 2),
+                Size(width, height), CornerRadius(width / 2, width / 2))
+        }
     }
 }
 
