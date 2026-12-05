@@ -3,6 +3,11 @@
 Android audio player — Kotlin, Compose, Media3, NewPipeExtractor, Room, WorkManager and DataStore.
 Original scope and approved extensions: [REQUIREMENTS.md](REQUIREMENTS.md).
 
+## Version 0.2.5
+
+- Simplified sorting: search relevance and duration ascending/descending; saved library newest/oldest and duration ascending/descending. Removed title, channel and file-size sort modes from the implementation. Removed preferences fall back to the original order; supported preferences remain unchanged.
+- Compact one-row saved-library header containing only track count and total storage, with an adjacent sort icon. Existing playback and download behavior is unchanged.
+
 ## Version 0.2.4
 
 - The pinned NewPipeExtractor remains the primary audio resolver. Generic unavailable/client-rejected responses may trigger one local anonymous WEB watch-page resolution. The fallback requires an explicit OK response for the exact video ID and a non-DRM, non-live, separate HTTPS audio format. It never uses account cookies, replaces the selected track, or attempts to bypass private, login, paid, premium, geographic, age or bot restrictions. Public pages without compatible direct audio (including SABR-only responses) still fail gracefully. Uses the JSON parser already required by NewPipe and its existing signature utilities.

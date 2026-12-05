@@ -1,6 +1,15 @@
-# Release readiness — 0.2.4
+# Release readiness — 0.2.5
 
-Status: PUBLIC WEB FALLBACK AND SORTING IMPLEMENTED IN SOURCE / LOCAL CORE REGRESSIONS VERIFIED / ANDROID BUILD AND LIVE INCIDENT VERIFICATION PENDING.
+Status: SIMPLIFIED SORTING AND COMPACT LIBRARY HEADER IMPLEMENTED IN SOURCE / LOCAL REGRESSIONS VERIFIED / ANDROID BUILD AND UI ACCEPTANCE PENDING.
+
+## v0.2.5 checks
+
+- 4/4 updated sorting JVM methods passed (relevance, both duration orders, stable ties, saved newest/oldest, queue index, exact allowed modes and compatibility with removed preferences). Exact production and test blobs checked against local hashes. Seven public WEB fallback tests and 42 previous independent JVM tests also passed: total 53/53. The unchanged simulated installer suite passed 32/32.
+- Removed sorting code for title, channel and file size; original preference keys and remaining enum names retained. Unsupported old values return to ORIGINAL. Instrumentation test updated for allowed settings and normalization; not executed here.
+- Saved header now contains one compact count/storage chip and adjacent sort icon; the separate library sort row and large offline heading were removed. The audio library size calculation, saved files, search paging, playback, download and extraction are unchanged. Both themes use existing theme colors.
+- Full Android compilation, actual header rendering and live YouTube remain unverified in this environment. No GitHub Actions run. On-device acceptance: verify count/size after saving and removing a track; verify remaining sort choices and preserved queues, including an upgrade from removed sort preferences.
+
+## Previous baseline (0.2.4)
 
 ## v0.2.4 checks
 

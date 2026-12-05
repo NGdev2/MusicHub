@@ -33,19 +33,19 @@ class SettingsStoreTest {
             first.setTheme(AppTheme.LIGHT)
             first.setAutoSave(true)
             first.setSearchPageSize(50)
-            first.setSearchSort(TrackSort.TITLE_ASC)
-            first.setLibrarySort(TrackSort.SIZE_DESC)
-            assertEquals(AppSettings(AppTheme.LIGHT, true, 50, TrackSort.TITLE_ASC, TrackSort.SIZE_DESC),
+            first.setSearchSort(TrackSort.DURATION_ASC)
+            first.setLibrarySort(TrackSort.DURATION_DESC)
+            assertEquals(AppSettings(AppTheme.LIGHT, true, 50, TrackSort.DURATION_ASC, TrackSort.DURATION_DESC),
                 first.values.first())
             firstJob.cancelAndJoin()
             val second = SettingsStore(PreferenceDataStoreFactory.create(
                 scope = CoroutineScope(secondJob + Dispatchers.IO), produceFile = { file }))
-            assertEquals(AppSettings(AppTheme.LIGHT, true, 50, TrackSort.TITLE_ASC, TrackSort.SIZE_DESC),
+            assertEquals(AppSettings(AppTheme.LIGHT, true, 50, TrackSort.DURATION_ASC, TrackSort.DURATION_DESC),
                 second.values.first())
             second.setTheme(AppTheme.SYSTEM)
             second.setAutoSave(false)
             second.setSearchPageSize(-1)
-            second.setSearchSort(TrackSort.SIZE_ASC)
+            second.setSearchSort(TrackSort.SAVED_OLDEST)
             second.setLibrarySort(TrackSort.SAVED_OLDEST)
             assertEquals(AppSettings(AppTheme.SYSTEM, false, 20, TrackSort.ORIGINAL, TrackSort.SAVED_OLDEST),
                 second.values.first())

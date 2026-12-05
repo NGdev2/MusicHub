@@ -66,7 +66,12 @@ fun SearchScreen(query: String, onQuery: (String) -> Unit, onSearch: () -> Unit,
         is SearchState.Results -> if (state.page.tracks.isEmpty()) {
             EmptyState("Ничего не найдено", "Попробуйте другой запрос.", R.drawable.ic_search)
         } else {
-            TrackSortMenu(order, SEARCH_SORTS, search = true, onSort = onSort)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("На странице", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium)
+                TrackSortMenu(order, SEARCH_SORTS, search = true, onSort = onSort)
+            }
             val ordered = remember(state.page.tracks, order) { sortTracks(state.page.tracks, order, { it }) }
             key(state.page.index, state.page.size, order) {
                 TrackList(ordered, saved, currentId, animatePlayback, enabled, false,
@@ -99,26 +104,21 @@ private fun SearchPagination(page: SearchPage, loading: Boolean, onPage: (Int) -
 fun SavedScreen(saved: List<SavedTrack>, currentId: String?, animatePlayback: Boolean,
                 enabled: Boolean, order: TrackSort, onSort: (TrackSort) -> Unit,
                 onPlay: (List<Track>, Int) -> Unit) {
-    Surface(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text("Сохранено офлайн", color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    style = MaterialTheme.typography.labelLarge)
-                Text(saved.size.toString() + " треков", style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-            }
-            Text(formatBytes(saved.sumOf { it.sizeBytes }, total = true),
-                style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+    val totalSize = remember(saved) { saved.sumOf { it.sizeBytes } }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Surface(modifier = Modifier.weight(1f, fill = false),
+            shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+            Text("Треков: " + saved.size + " · " + formatBytes(totalSize, total = true),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
         }
+        if (saved.isNotEmpty()) TrackSortMenu(order, LIBRARY_SORTS, search = false, onSort = onSort, compact = true)
     }
     if (saved.isEmpty()) EmptyState("Медиатека пуста", "Сохраните любимую музыку в плеере.", R.drawable.ic_download)
     else {
-        TrackSortMenu(order, LIBRARY_SORTS, search = false, onSort = onSort)
         val ordered = remember(saved, order) {
-            sortTracks(saved, order, SavedTrack::track, SavedTrack::savedAt, SavedTrack::sizeBytes)
-                .map { it.track() }
+            sortTracks(saved, order, SavedTrack::track, SavedTrack::savedAt).map { it.track() }
         }
         val byId = remember(saved) { saved.associateBy { it.id } }
         key(order) {
@@ -129,29 +129,30 @@ fun SavedScreen(saved: List<SavedTrack>, currentId: String?, animatePlayback: Bo
 
 @Composable
 private fun TrackSortMenu(order: TrackSort, options: List<TrackSort>, search: Boolean,
-                          onSort: (TrackSort) -> Unit) {
+                          onSort: (TrackSort) -> Unit, compact: Boolean = false) {
     var expanded by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(if (search) "На странице" else "Вся медиатека", Modifier.weight(1f),
-            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-        Box {
+    Box {
+        if (compact) {
+            IconButton(onClick = { expanded = true }) {
+                HubIcon(R.drawable.ic_sort, "Сортировка: " + sortLabel(order, search))
+            }
+        } else {
             OutlinedButton(onClick = { expanded = true }) {
                 HubIcon(R.drawable.ic_sort, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(sortLabel(order, search), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                options.forEach { option ->
-                    DropdownMenuItem(text = { Text(sortLabel(option, search)) },
-                        onClick = {
-                            expanded = false
-                            if (option != order) onSort(option)
-                        }, trailingIcon = {
-                            if (option == order) HubIcon(R.drawable.ic_check, "Выбрано",
-                                tint = MaterialTheme.colorScheme.primary)
-                        })
-                }
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(text = { Text(sortLabel(option, search)) },
+                    onClick = {
+                        expanded = false
+                        if (option != order) onSort(option)
+                    }, trailingIcon = {
+                        if (option == order) HubIcon(R.drawable.ic_check, "Выбрано",
+                            tint = MaterialTheme.colorScheme.primary)
+                    })
             }
         }
     }
@@ -159,14 +160,9 @@ private fun TrackSortMenu(order: TrackSort, options: List<TrackSort>, search: Bo
 
 private fun sortLabel(order: TrackSort, search: Boolean): String = when (order) {
     TrackSort.ORIGINAL -> if (search) "Релевантность" else "Сначала новые"
-    TrackSort.TITLE_ASC -> "Название А–Я"
-    TrackSort.TITLE_DESC -> "Название Я–А"
-    TrackSort.CHANNEL -> "Канал А–Я"
     TrackSort.DURATION_ASC -> "Длительность ↑"
     TrackSort.DURATION_DESC -> "Длительность ↓"
     TrackSort.SAVED_OLDEST -> "Сначала старые"
-    TrackSort.SIZE_ASC -> "Размер ↑"
-    TrackSort.SIZE_DESC -> "Размер ↓"
 }
 
 @Composable
