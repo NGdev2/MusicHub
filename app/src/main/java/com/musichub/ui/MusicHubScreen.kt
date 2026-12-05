@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -72,6 +73,8 @@ fun MusicHubScreen(controller: MediaController?, connectionFailed: Boolean, mode
 
     HubTheme(settings.theme) {
         Scaffold(
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,
             topBar = {
                 HubHeader(if (settingsOpen) "Настройки" else tab.heading, settingsOpen) {
                     settingsOpen = !settingsOpen
@@ -122,7 +125,7 @@ fun MusicHubScreen(controller: MediaController?, connectionFailed: Boolean, mode
 
 @Composable
 private fun HubHeader(title: String, settings: Boolean, action: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.background) {
+    Surface(color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
             if (settings) IconButton(onClick = action) { HubIcon(R.drawable.ic_back, "Назад") }

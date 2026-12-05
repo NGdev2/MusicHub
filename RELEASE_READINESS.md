@@ -1,6 +1,16 @@
-# Release readiness — 0.2.6
+# Release readiness — 0.2.7
 
-Status: COLLAPSIBLE DOWNLOAD DIAGNOSTICS IMPLEMENTED IN SOURCE / LOCAL REGRESSIONS VERIFIED / ANDROID UI ACCEPTANCE PENDING.
+Status: BUNDLED DARK THEME BACKGROUND IMPLEMENTED IN SOURCE / LOCAL REGRESSIONS VERIFIED / ANDROID UI ACCEPTANCE PENDING.
+
+## v0.2.7 checks
+
+- The original uploaded 941 × 1672 RGB WebP was decoded locally without error. The exact 5,860-byte asset was transferred without recompression; its Git blob SHA matches the local file (3bd956d4c9caa1167e771ea138afc06c52cb69c0).
+- Local sRGB pixel checks against the brightest source pixel gave minimum text/background contrast ratios of 10.21:1 for onBackground, 6.87:1 for onSurfaceVariant and 7.82:1 for primary. These are source-image checks, not Android-rendered accessibility measurements.
+- Reran 53/53 existing JVM methods and 32/32 simulated installer tests successfully; installer shell syntax passes. Production core and installer scripts unchanged.
+- Single drawable-nodpi image at the theme root, dark theme only; scaffold and top header are transparent with explicit foreground colors. ContentScale.Crop preserves aspect ratio, existing navigation and panel surfaces remain opaque. Light theme and system theme behavior preserved. No new dependencies, permissions, network access or changes to playback and storage.
+- Android SDK/device unavailable: actual APK compilation, system bars, Compose rendering, memory profiling and appearance on both themes and across screen sizes remain unverified. No GitHub Actions run. On-device acceptance: switch all tabs and settings in dark/light/system modes, rotate, scroll, and verify background and readable controls.
+
+## Previous baseline (0.2.6)
 
 ## v0.2.6 checks
 

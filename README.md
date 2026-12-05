@@ -3,6 +3,11 @@
 Android audio player — Kotlin, Compose, Media3, NewPipeExtractor, Room, WorkManager and DataStore.
 Original scope and approved extensions: [REQUIREMENTS.md](REQUIREMENTS.md).
 
+## Version 0.2.7
+
+- The user-selected dark green/purple wave background is bundled as the original 941 × 1672 WebP (5,860 bytes), with no network request or additional dependency. One shared theme layer covers search, player, saved tracks and settings; the image fills the available window while preserving its aspect ratio.
+- The dark theme uses transparent scaffold and header layers, preserving readable foreground colors and existing navigation/panel surfaces. Light mode remains plain. System mode follows the system theme.
+
 ## Version 0.2.6
 
 - The completed download panel collapses with a height/fade animation, showing only "Saved · size", an expand chevron and delete action. Tap the saved header to expand or collapse available diagnostics; a different track or opening the player anew starts collapsed.
