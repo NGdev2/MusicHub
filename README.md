@@ -3,6 +3,17 @@
 Android audio player — Kotlin, Compose, Media3, NewPipeExtractor, Room, WorkManager and DataStore.
 Original scope and approved extensions: [REQUIREMENTS.md](REQUIREMENTS.md).
 
+## Version 0.2.3
+
+- Search page controls are a footer after the last result, with the current page and up to two neighbors in each direction. Direct jumps request missing continuation pages only as needed and stop at the actual last page.
+- Audio saving uses verified 512 KiB HTTP ranges when the stream length is known and at most 128 MiB. The initial block measures throughput and selects 1, 2 or up to 4 concurrent requests. Unsupported or malformed range responses fall back to a checked single-stream transfer.
+- Completed range blocks survive interrupted transfers and retries for the same representation. Cache/parts identity uses a SHA-256 digest; refreshed URLs can reuse data only if the stable media ID, format, revision and length match (otherwise the exact URL identity is used). Temporary parts are evicted after 24 hours or under a 256 MiB budget.
+- Shared Media3 playback disk cache (96 MiB LRU); reuse committed cached byte prefixes without fetching them again. Temporary cache is best-effort and can be evicted by Android. Saved audio remains in the existing permanent library.
+- One active track download at a time; new image requests wait for audio transfer or playback buffering. Cached images remain available. Transient transport failures have bounded retries; HTTP/access refusals retain their explicit diagnostics.
+- Save panel reports mode, parallelism, reused bytes, network bytes, rate and ETA. Network payload rate excludes reused bytes. No new dependency artifacts or permissions.
+
+Actual server throughput and Android cache integration are not yet measured on a phone. An upstream YouTube playability refusal still prevents retrieving an audio URL; faster transfer does not fix that refusal.
+
 ## Version 0.2.1
 
 - Five-bar animated playback indicator in the mini-player and on the active track in search/saved lists. Animates only during actual playback while the UI is visible.

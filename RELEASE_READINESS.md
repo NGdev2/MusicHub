@@ -1,6 +1,22 @@
-# Release readiness — 0.2.2
+# Release readiness — 0.2.3
 
-Status: PLAYBACK INDICATOR, LIST ARTWORK AND SEARCH PAGINATION IMPLEMENTED IN SOURCE / LOCAL REGRESSIONS VERIFIED / ANDROID BUILD AND DEVICE ACCEPTANCE PENDING.
+Status: ADAPTIVE RANGE DOWNLOADS AND FOOTER PAGINATION IMPLEMENTED IN SOURCE / LOCAL REGRESSIONS VERIFIED / ANDROID BUILD AND LIVE SERVER ACCEPTANCE PENDING.
+
+## v0.2.3 checks
+
+- 8/8 new range transfer Kotlin tests and 8/8 pagination Kotlin tests passed with the local JVM compiler. Exact checked-in production/test blob hashes match the tested files. The range suite includes an actual loopback HTTP server, byte-for-byte reconstruction under concurrent requests, 1/2/4 selection, strict range headers, signed URL identity, persisted completed chunks, cache prefix reuse, ordinary-download fallback, retry of a truncated block, unknown length and invalid content/encoding rejection. Pagination tests include a two-page jump and known final-page clamping.
+- 26/26 previous independent Kotlin tests rerun successfully (existing local compiled harnesses): 13 core track/audio tests, 8 metrics/log tests, 5 access failure tests. Total 42/42 JVM test methods. 32/32 simulated installer tests passed; shell syntax checked.
+- DownloadReport exact production blob 0840129eb0e519ac0e488da57b2bc66749f64a1a: 14 local assertions against minimal Android/WorkManager API stubs, including new strategy, network and reused byte metrics. AudioPriority exact production blob 1bed30c8e378ba6c3cfc7235992fe104d7fab3de: 6 assertions, blocking new artwork while either audio activity flag is active and releasing afterward. These are not Android integration runs.
+- Reviewed Media3 1.9.4 SimpleCache, CacheDataSource, CacheDataSink, DataSpec, StandaloneDatabaseProvider and ByteArrayDataSource APIs and dependency graph upstream. Added real Android instrumentation coverage for copying committed playback cache bytes without opening an upstream source and DownloadReport Data round-trip; tests authored, not compiled/run here.
+- Implementation decisions: range mode for known-size files up to 128 MiB, 512 KiB blocks, initial measured rate selects up to four requests, one track transfer at a time. Unknown/larger files and unsupported/malformed ranges use the single-stream fallback. Completed blocks persist best-effort across retry; representation must match; partially written blocks are never reused. 96 MiB playback cache and 256 MiB partial-file budget (cleanup on new range jobs, 24-hour age). Network byte counts describe body bytes, not TCP/TLS overhead. Transfer time includes local assembly. No server checksum is available, so verification is range/length/optional ETag consistency rather than an upstream cryptographic hash.
+- No new third-party artifacts, permissions, Room schema changes or deletion of saved audio. The existing pinned coroutine dependency is now used by core production code.
+- Android SDK/Gradle and a physical device are unavailable here. No APK, Compose rendering, real Android cache/WorkManager instrumentation, or live YouTube speed benchmark has been run. The separate upstream playability refusal from v0.2.2 is still unresolved; transfer optimization starts only after a valid audio URL is obtained. No GitHub Actions run.
+
+## Device acceptance for v0.2.3
+
+Run make check, make run, make device-test. Check the footer on pages 1/3/last and direct jumps to already fetched and unfetched results; music queue must not change. On an available audio stream compare baseline and new time on the same connection, inspect mode/streams/networkBytes/reusedBytes in exported logs, play first then save, interrupt the transfer and retry, verify cached/saved playback offline, compare downloaded file length and playback. Confirm that downloads still work when the server ignores Range and that artwork requests resume after buffering or download.
+
+
 
 ## v0.2.2 incident diagnostics
 

@@ -136,7 +136,13 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 sampleAt = timestamp
                 sampleBytes = state.network
                 updateTransfer(state, timestamp, previousNetwork, rate)
-                setProgress(snapshot().data())
+                try {
+                    setProgress(snapshot().data())
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    app.diagnostics.log("download.progress.failed", error = error)
+                }
                 if (timestamp - lastNotification >= 2_000) {
                     runCatching { manager.notify(notificationId, notification(track.title)) }
                     lastNotification = timestamp
@@ -159,14 +165,15 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     }
 
     private fun updateTransfer(state: AudioProgress, timestamp: Long, previousNetwork: Long, rate: Long) {
-        if (report.phase == DownloadPhase.CONNECTING && state.startedAt != null) {
-            val started = state.startedAt.coerceIn(report.phaseAt, timestamp)
+        val firstDataAt = state.startedAt
+        if (report.phase == DownloadPhase.CONNECTING && firstDataAt != null) {
+            val started = firstDataAt.coerceIn(report.phaseAt, timestamp)
             report = report.at(started).copy(phase = DownloadPhase.TRANSFERRING, phaseAt = started)
         }
         copied = state.bytes
         val eta = when {
             state.total > 0 && state.bytes >= state.total -> 0L
-            state.total > 0 && rate > 0 -> (state.total - state.bytes) * 1_000 / rate
+            state.total > 0 && rate > 0 -> ((state.total - state.bytes).toDouble() * 1_000 / rate).toLong()
             else -> -1L
         }
         report = report.copy(total = state.total, speed = rate, etaMs = eta, httpStatus = state.status,
