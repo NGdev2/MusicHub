@@ -11,7 +11,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -20,6 +20,7 @@ import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.musichub.MainActivity
+import com.musichub.core.AutoSaveGate
 import com.musichub.core.PlaybackState
 import com.musichub.core.isTrackId
 import com.musichub.extractor.YouTube
@@ -39,14 +40,14 @@ class PlaybackService : MediaSessionService() {
     private lateinit var player: ExoPlayer
     private lateinit var session: MediaSession
     private var restored = false
+    private var autoSave = false
+    private val autoSaveGate = AutoSaveGate()
 
     override fun onCreate() {
         super.onCreate()
         val library = musicHub.library
-        val http = DefaultHttpDataSource.Factory()
+        val http = OkHttpDataSource.Factory(YouTube.httpClient)
             .setUserAgent(YouTube.USER_AGENT)
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(25_000)
         val factory = ResolvingDataSource.Factory(DefaultDataSource.Factory(this, http)) { spec ->
             val id = spec.uri.lastPathSegment
             if (spec.uri.scheme != "musichub" || id == null || !isTrackId(id))
@@ -54,6 +55,7 @@ class PlaybackService : MediaSessionService() {
             val uri = library.localFile(id)?.let(Uri::fromFile) ?: try {
                 Uri.parse(YouTube.audio(id).url)
             } catch (error: Exception) {
+                musicHub.diagnostics.log("playback.resolve.failed", error = error)
                 throw IOException("Cannot resolve audio", error)
             }
             spec.withUri(uri)
@@ -74,6 +76,13 @@ class PlaybackService : MediaSessionService() {
             .setCallback(Callback()).build()
         player.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
+                if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED)) {
+                    requestAutoSave()
+                    musicHub.diagnostics.log("playback.changed", mapOf(
+                        "playing" to if (player.isPlaying) 1L else 0L,
+                        "state" to player.playbackState.toLong(),
+                        "queueSize" to player.mediaItemCount.toLong()))
+                }
                 if (restored && events.containsAny(
                         Player.EVENT_TIMELINE_CHANGED, Player.EVENT_POSITION_DISCONTINUITY,
                         Player.EVENT_REPEAT_MODE_CHANGED, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
@@ -82,6 +91,7 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                musicHub.diagnostics.log("playback.failed", mapOf("code" to error.errorCode.toLong()), error = error)
                 player.currentMediaItem?.mediaId?.let(YouTube::invalidate)
                 player.pause()
             }
@@ -90,6 +100,12 @@ class PlaybackService : MediaSessionService() {
                 if (state == Player.STATE_ENDED) player.pause()
             }
         })
+        scope.launch {
+            musicHub.settings.values.collect {
+                autoSave = it.autoSave
+                requestAutoSave()
+            }
+        }
         scope.launch {
             val state = musicHub.playerStore.load()
             // A newly selected queue always wins over a pending restore.
@@ -117,6 +133,15 @@ class PlaybackService : MediaSessionService() {
         session.release()
         player.release()
         super.onDestroy()
+    }
+
+    private fun requestAutoSave() {
+        val track = player.currentMediaItem?.track()
+        if (!autoSaveGate.shouldSave(track?.id, player.isPlaying, autoSave) || track == null) return
+        scope.launch {
+            val saved = kotlinx.coroutines.withContext(Dispatchers.IO) { musicHub.library.localFile(track.id) != null }
+            if (autoSave && !saved) musicHub.downloads.save(track, automatic = true)
+        }
     }
 
     private fun persist() {

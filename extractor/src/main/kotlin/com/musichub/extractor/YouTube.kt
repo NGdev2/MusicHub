@@ -21,16 +21,33 @@ import java.util.concurrent.TimeUnit
 
 object YouTube {
     const val USER_AGENT = "Mozilla/5.0"
-    private const val CACHE_NS = 180_000_000_000L
-    private data class Cached(val source: AudioSource, val at: Long)
+    private const val CACHE_NS = 600_000_000_000L
+    private data class Cached(val source: AudioSource, val at: Long) {
+        fun valid(): Boolean = System.nanoTime() - at < CACHE_NS
+    }
+    @Volatile var onHttpResult: ((String, Int?, Long, Throwable?) -> Unit)? = null
     private val sources = ConcurrentHashMap<String, Cached>()
 
-    private val client = OkHttpClient.Builder()
+    val httpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
+        .addInterceptor { chain ->
+            val start = System.nanoTime()
+            val request = chain.request()
+            try {
+                chain.proceed(request).also { response ->
+                    onHttpResult?.invoke(request.method, response.code,
+                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start), null)
+                }
+            } catch (error: IOException) {
+                onHttpResult?.invoke(request.method, null,
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start), error)
+                throw error
+            }
+        }
         .build()
 
-    init { NewPipe.init(HttpDownloader(client)) }
+    init { NewPipe.init(HttpDownloader(httpClient)) }
 
     fun search(query: String): List<Track> {
         if (query.isBlank()) return emptyList()
@@ -50,12 +67,19 @@ object YouTube {
 
     fun audio(id: String): AudioSource {
         require(isTrackId(id))
-        if (sources.size > 64) sources.clear()
+        if (sources.size > 64) {
+            sources.entries.removeIf { !it.value.valid() }
+            if (sources.size > 64) sources.entries.minByOrNull { it.value.at }?.let {
+                sources.remove(it.key, it.value)
+            }
+        }
         return requireNotNull(sources.compute(id) { _, previous ->
-            previous?.takeIf { System.nanoTime() - it.at < CACHE_NS }
+            previous?.takeIf { it.valid() }
                 ?: Cached(resolve(id), System.nanoTime())
         }).source
     }
+
+    fun cachedAudio(id: String): AudioSource? = sources[id]?.takeIf { it.valid() }?.source
 
     fun invalidate(id: String) { sources.remove(id) }
 

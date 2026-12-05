@@ -3,10 +3,15 @@ package com.musichub
 import android.app.Application
 import android.content.Context
 import androidx.room.Room
+import android.os.Build
+import com.musichub.data.ArtworkStore
+import com.musichub.data.SettingsStore
 import com.musichub.data.Library
 import com.musichub.data.MusicDatabase
 import com.musichub.data.PlayerStore
 import com.musichub.download.Downloads
+import com.musichub.extractor.YouTube
+import com.musichub.diagnostics.Diagnostics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,14 +22,25 @@ class MusicHubApp : Application() {
     val library by lazy { Library(this, database.saved()) }
     val playerStore by lazy { PlayerStore(this) }
     val downloads by lazy { Downloads(this) }
+    val settings by lazy { SettingsStore(this) }
+    val diagnostics by lazy { Diagnostics(this) }
+    val artwork by lazy { ArtworkStore(library, diagnostics) }
 
     override fun onCreate() {
         super.onCreate()
+        @Suppress("DEPRECATION")
+        val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+        diagnostics.log("app.start", mapOf("sdk" to Build.VERSION.SDK_INT.toLong()),
+            mapOf("version" to version, "device" to Build.MODEL, "manufacturer" to Build.MANUFACTURER))
+        YouTube.onHttpResult = { method, status, elapsed, error ->
+            diagnostics.log("http.response", mapOf("status" to (status ?: -1).toLong(),
+                "headersMs" to elapsed), mapOf("method" to method), error)
+        }
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 library.reconcile()
             } catch (error: Exception) {
-                android.util.Log.w("MusicHubApp", "Library reconciliation failed", error)
+                diagnostics.log("library.reconcile.failed", error = error)
             }
         }
     }

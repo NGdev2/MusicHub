@@ -1,0 +1,130 @@
+package com.musichub.ui
+
+import android.os.SystemClock
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.work.WorkInfo
+import com.musichub.R
+import com.musichub.core.Track
+import com.musichub.core.formatBytes
+import com.musichub.core.formatTime
+import com.musichub.data.SavedTrack
+import com.musichub.download.DownloadPhase
+import com.musichub.download.DownloadReport
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import java.util.Locale
+
+@Composable
+fun SavePanel(track: Track, saved: SavedTrack?, ready: Boolean, model: MusicViewModel) {
+    val work by remember(track.id) { model.observeDownload(track.id) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val active = work.firstOrNull { !it.state.isFinished }
+    val last = work.filter { it.state.isFinished }.maxByOrNull { it.outputData.getLong("finishedAt", 0) }
+    val failed = saved == null && active == null && last?.state == WorkInfo.State.FAILED
+    val report = when {
+        active?.state == WorkInfo.State.RUNNING -> DownloadReport.from(active.progress)
+        active != null -> DownloadReport()
+        last != null -> DownloadReport.from(last.outputData)
+        else -> DownloadReport()
+    }
+    var estimate by remember(track.id) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(track.id, saved == null, ready) {
+        if (saved == null) estimate = model.estimatedBytes(track)
+    }
+    val requestPermission = rememberNotificationPermission()
+    val save = { requestPermission(); model.save(track) }
+
+    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (saved != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HubIcon(R.drawable.ic_check, null, tint = MaterialTheme.colorScheme.primary)
+                    Column(Modifier.weight(1f)) {
+                        Text("Сохранено офлайн", fontWeight = FontWeight.SemiBold)
+                        Text(formatBytes(saved.sizeBytes), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = { model.remove(track.id) }) {
+                        HubIcon(R.drawable.ic_delete, "Удалить трек")
+                    }
+                }
+            } else if (active == null) {
+                if (failed) Text(
+                    "Не удалось сохранить трек" + if (report.httpStatus >= 400) " · HTTP " + report.httpStatus else "",
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                Button(onClick = save, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    HubIcon(R.drawable.ic_download, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (failed) "Повторить" else estimate?.let { "Сохранить · ~" + formatBytes(it) } ?: "Сохранить")
+                }
+            }
+            if (active != null || failed || (saved != null && report.phase == DownloadPhase.DONE)) {
+                DownloadDetails(report, active != null, failed)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadDetails(report: DownloadReport, active: Boolean, failed: Boolean) {
+    val currentTime by produceState(SystemClock.elapsedRealtime(), active, report.sampledAt) {
+        value = SystemClock.elapsedRealtime()
+        if (active && report.sampledAt > 0) while (isActive) {
+            delay(1_000)
+            value = SystemClock.elapsedRealtime()
+        }
+    }
+    val extra = if (active && report.sampledAt > 0) (currentTime - report.sampledAt).coerceAtLeast(0) else 0
+    val stalled = active && report.phase == DownloadPhase.TRANSFERRING && extra >= 3_000
+    val speed = if (stalled) 0 else report.speed
+    val eta = if (stalled) -1 else report.etaMs
+    val status = when (report.phase) {
+        DownloadPhase.QUEUED -> "Ожидание сети или очереди"
+        DownloadPhase.RESOLVING -> "Получение ссылки"
+        DownloadPhase.CONNECTING -> "Подключение к серверу"
+        DownloadPhase.TRANSFERRING -> if (stalled) "Ожидание данных" else "Загрузка аудио"
+        DownloadPhase.SAVING -> "Запись на устройство"
+        DownloadPhase.ARTWORK -> "Сохранение обложки"
+        DownloadPhase.DONE -> "Загрузка завершена"
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(if (failed) "Этап: " + status else status, style = MaterialTheme.typography.labelLarge)
+        if (active && report.percent >= 0 && report.phase >= DownloadPhase.TRANSFERRING) {
+            Text(report.percent.toString() + "%", style = MaterialTheme.typography.labelLarge)
+        }
+    }
+    if (active) {
+        if (report.percent >= 0 && report.phase >= DownloadPhase.TRANSFERRING)
+            LinearProgressIndicator(progress = { report.percent / 100f }, modifier = Modifier.fillMaxWidth())
+        else LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
+    if (report.phase != DownloadPhase.QUEUED) {
+        Text(formatBytes(report.bytes) + " / " + if (report.total > 0) formatBytes(report.total) else "—",
+            style = MaterialTheme.typography.bodyMedium)
+        MetricRow(if (report.phase == DownloadPhase.DONE) "Средняя скорость" else "Скорость",
+            String.format(Locale.forLanguageTag("ru-RU"), "%.2f МБ/с", speed / (1024.0 * 1024.0)))
+        if (active && report.phase == DownloadPhase.TRANSFERRING)
+            MetricRow("Осталось", if (eta >= 0) formatTime(eta) else "—")
+        MetricRow("Получение ссылки", seconds(report.resolveMs + if (report.phase == DownloadPhase.RESOLVING) extra else 0))
+        MetricRow("Подключение", seconds(report.connectMs + if (report.phase == DownloadPhase.CONNECTING) extra else 0))
+        MetricRow("Скачивание", seconds(report.downloadMs + if (report.phase == DownloadPhase.TRANSFERRING) extra else 0))
+    }
+}
+
+@Composable
+private fun MetricRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text(value, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+private fun seconds(ms: Long): String = String.format(Locale.forLanguageTag("ru-RU"), "%.1f с", ms / 1_000.0)

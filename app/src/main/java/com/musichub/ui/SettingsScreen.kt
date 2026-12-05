@@ -1,0 +1,94 @@
+package com.musichub.ui
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.musichub.R
+import com.musichub.data.AppSettings
+import com.musichub.data.AppTheme
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+@Composable
+fun SettingsScreen(settings: AppSettings, model: MusicViewModel) {
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        uri?.let(model::exportLogs)
+    }
+    var confirmClear by remember { mutableStateOf(false) }
+    val requestPermission = rememberNotificationPermission()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        SettingsGroup("Оформление") {
+            AppTheme.entries.forEach { theme ->
+                val label = when (theme) {
+                    AppTheme.DARK -> "Тёмная"
+                    AppTheme.LIGHT -> "Светлая"
+                    AppTheme.SYSTEM -> "Как в системе"
+                }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { model.setTheme(theme) }
+                    .padding(horizontal = 10.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, Modifier.weight(1f))
+                    RadioButton(selected = settings.theme == theme, onClick = null)
+                }
+            }
+        }
+        SettingsGroup("Загрузки") {
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Автосохранение треков", fontWeight = FontWeight.Medium)
+                    Text("Сохранять каждый трек после начала воспроизведения. Расходует интернет-трафик и память.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = settings.autoSave, onCheckedChange = {
+                    if (it) requestPermission()
+                    model.setAutoSave(it)
+                })
+            }
+        }
+        SettingsGroup("Диагностика") {
+            Text("Логи помогают определить причину ошибок воспроизведения и скачивания. Хранятся на устройстве, до 5 МБ.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = {
+                val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
+                export.launch("MusicHub-" + stamp + ".txt")
+            }, modifier = Modifier.fillMaxWidth()) {
+                HubIcon(R.drawable.ic_download, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Экспортировать логи")
+            }
+            OutlinedButton(onClick = { confirmClear = true }, modifier = Modifier.fillMaxWidth()) {
+                HubIcon(R.drawable.ic_delete, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Очистить логи")
+            }
+        }
+    }
+    if (confirmClear) AlertDialog(onDismissRequest = { confirmClear = false },
+        title = { Text("Очистить логи?") },
+        text = { Text("Все накопленные диагностические записи будут удалены.") },
+        confirmButton = { TextButton(onClick = { confirmClear = false; model.clearLogs() }) { Text("Очистить") } },
+        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Отмена") } })
+}
+
+@Composable
+private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp))
+        Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        }
+    }
+}

@@ -61,6 +61,27 @@ class Library(private val directory: File, private val dao: SavedDao) {
         return File(directory, id + ".audio")
     }
 
+    fun coverFile(id: String): File {
+        require(isTrackId(id))
+        return File(directory, id + ".jpg")
+    }
+
+    suspend fun saveCover(id: String, bytes: ByteArray) = withContext(Dispatchers.IO) {
+        require(bytes.isNotEmpty() && bytes.size <= 512 * 1024)
+        mutations.withLock {
+            if (localFile(id) == null) return@withLock
+            val target = coverFile(id)
+            if (target.isFile && target.length() > 0) return@withLock
+            val temporary = temporaryFile(id)
+            try {
+                temporary.writeBytes(bytes)
+                if (!temporary.renameTo(target)) throw IOException("Cannot save cover")
+            } finally {
+                temporary.delete()
+            }
+        }
+    }
+
     // Only call from a background thread (Media3 loader or worker).
     fun localFile(id: String): File? =
         dao.find(id)?.let { file(id).takeIf { file -> file.isFile && file.length() == it.sizeBytes } }
@@ -92,6 +113,7 @@ class Library(private val directory: File, private val dao: SavedDao) {
             val target = file(id)
             if (target.exists() && !target.delete()) throw IOException("Cannot delete audio")
             dao.remove(id)
+            coverFile(id).delete()
         }
     }
 
@@ -99,12 +121,13 @@ class Library(private val directory: File, private val dao: SavedDao) {
         mutations.withLock {
             val valid = mutableSetOf<String>()
             for (entry in dao.all()) {
-                if (localFile(entry.id) != null) valid += entry.id + ".audio"
+                if (localFile(entry.id) != null) valid += entry.id
                 else dao.remove(entry.id)
             }
             val staleBefore = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
             directory.listFiles()?.forEach { file ->
-                if ((file.name.endsWith(".audio") && file.name !in valid) ||
+                if (((file.name.endsWith(".audio") || file.name.endsWith(".jpg")) &&
+                        file.name.substringBeforeLast('.') !in valid) ||
                     (file.name.endsWith(".part") && file.lastModified() < staleBefore)) file.delete()
             }
         }
