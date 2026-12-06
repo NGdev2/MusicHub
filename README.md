@@ -14,6 +14,16 @@
 
 ---
 
+## Галерея
+
+<p align="center">
+  <img src="docs/images/search.webp" width="240" alt="Быстрый поиск музыки в MusicHub">
+  <img src="docs/images/player.webp" width="240" alt="Удобный аудиоплеер MusicHub">
+  <img src="docs/images/library.webp" width="240" alt="Офлайн-медиатека MusicHub">
+</p>
+
+<p align="center"><sub>Промоматериалы, подготовленные для RuStore на основе экранов MusicHub. Внешний вид отдельных элементов в актуальной сборке может отличаться.</sub></p>
+
 ## Зачем MusicHub?
 
 | | |
@@ -26,16 +36,6 @@
 | **Начинай сразу** | Без отдельной учётной записи MusicHub, собственного сервера и лишних настроек. |
 
 **Один поиск. Одно касание для воспроизведения. Вся сохранённая музыка под рукой.**
-
-## Галерея
-
-<p align="center">
-  <img src="docs/images/search.webp" width="240" alt="Быстрый поиск музыки в MusicHub">
-  <img src="docs/images/player.webp" width="240" alt="Удобный аудиоплеер MusicHub">
-  <img src="docs/images/library.webp" width="240" alt="Офлайн-медиатека MusicHub">
-</p>
-
-<p align="center"><sub>Промоматериалы, подготовленные для RuStore на основе экранов MusicHub. Внешний вид отдельных элементов в актуальной сборке может отличаться.</sub></p>
 
 ## Начни слушать
 
