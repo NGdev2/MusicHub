@@ -1,121 +1,197 @@
-# MusicHub
+<div align="center">
+  <img src="docs/logo.svg" width="128" height="128" alt="MusicHub">
+  <h1>MusicHub</h1>
+  <p><strong>Музыка онлайн и офлайн. Лаконичный аудиоплеер для Android.</strong></p>
+  <p>Поиск, воспроизведение аудиопотока YouTube и локальная медиатека — в одном приложении.</p>
+  <p>
+    <img src="https://img.shields.io/badge/version-0.2.11-75E6B5?style=flat-square" alt="Version 0.2.11">
+    <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+">
+    <img src="https://img.shields.io/badge/Kotlin-2.3.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin">
+    <img src="https://img.shields.io/badge/Jetpack-Compose-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose">
+  </p>
+  <p><a href="#установка">Установка</a> · <a href="#сборка">Сборка</a> · <a href="#релиз-для-rustore">Релиз для RuStore</a> · <a href="#архитектура">Архитектура</a> · <a href="CHANGELOG.md">Что нового</a></p>
+</div>
 
-Android audio player — Kotlin, Compose, Media3, NewPipeExtractor, Room, WorkManager and DataStore.
-Original scope and approved extensions: [REQUIREMENTS.md](REQUIREMENTS.md).
+---
 
-## Version 0.2.11
+## Возможности
 
-- Removes the playback-buffering progress bar entirely for saved tracks. Until the saved library has loaded, the indicator also remains hidden. Online tracks retain the 350 ms grace period. Playback errors, real decoder buffering, seeking and download progress are unchanged.
+| | |
+| --- | --- |
+| **Поиск** | Обложки, исполнители и каналы, длительность, сортировка и страницы по 10, 20, 30 или 50 треков. |
+| **Плеер** | Перемотка, очередь, повтор, перемешивание, мини-плеер и анимированный индикатор воспроизведения. |
+| **Офлайн-медиатека** | Сохранение аудио и обложек на устройстве, сортировка, размер файлов и воспроизведение без интернета. |
+| **Фоновое аудио** | Воспроизведение при выключенном экране, управление из уведомлений, с экрана блокировки и гарнитуры. |
+| **Интерфейс** | Material 3, тёмная, светлая и системная темы. Фон высокого качества адаптируется к размеру окна. |
+| **Настройки** | Опциональное автосохранение, восстановление очереди и позиции, экспорт диагностических логов. |
 
-## Version 0.2.10
+MusicHub извлекает аудио на устройстве: собственный сервер и регистрация в приложении не требуются. Видеопоток не воспроизводится и не скачивается.
 
-- Suppresses brief playback-buffering indicator flashes after a seek: the progress bar appears only after continuous buffering for 750 ms for a saved track or 350 ms for an online track. It disappears when buffering ends, is cancelled on track changes, and remains available for prolonged buffering. The grace period is presentation-only; playback, seek commands, actual buffer state, download progress and errors are unchanged.
+## Установка
 
-## Version 0.2.9
+### Из готового APK
 
-- Retains the exact 2823 × 5016 maximum-quality WebP. The dark-theme wallpaper is decoded on a background dispatcher to the current window's pixel dimensions, using center-crop at decode time on Android 9+ and sampled decoding plus a final crop on Android 8/8.1. The output is never enlarged beyond the source and is limited to 4096 pixels per side. One Compose state reuses the result across tabs; a keyboard does not change modern window bounds.
-- At a 1344 × 2992 window the final bitmap is approximately 15.34 MiB for 32-bit pixels instead of 54.02 MiB. This excludes temporary codec allocations and graphics overhead. Actual bitmap dimensions and byte count are recorded as wallpaper.decoded in local diagnostic logs. The original file, light theme and offline behavior are unchanged.
+Если установочный файл опубликован, он будет доступен в разделе [Releases](../../releases). В противном случае соберите APK по инструкции ниже.
 
-## Version 0.2.8
+1. Передайте APK на Android-устройство (Android 8.0 или новее).
+2. Откройте файл и разрешите установку из используемого источника, если Android запросит это.
+3. Установите и запустите MusicHub.
 
-- Replaced the previous dark-theme wallpaper with the user-selected maximum-quality 2823 × 5016 WebP (378,182 bytes), preserving the exact file and existing theme behavior. The single bundled resource remains offline and is reused across all screens. A full-size 32-bit decoded bitmap can occupy approximately 54 MiB; device memory and rendering limits still require verification.
+Для установки через USB включите параметры разработчика и отладку по USB, подключите телефон и подтвердите запрос авторизации.
 
-## Version 0.2.7
+### Из исходников — быстрый старт
 
-- The user-selected dark green/purple wave background is bundled as the original 941 × 1672 WebP (5,860 bytes), with no network request or additional dependency. One shared theme layer covers search, player, saved tracks and settings; the image fills the available window while preserving its aspect ratio.
-- The dark theme uses transparent scaffold and header layers, preserving readable foreground colors and existing navigation/panel surfaces. Light mode remains plain. System mode follows the system theme.
+На macOS или Linux:
 
-## Version 0.2.6
-
-- The completed download panel collapses with a height/fade animation, showing only "Saved · size", an expand chevron and delete action. Tap the saved header to expand or collapse available diagnostics; a different track or opening the player anew starts collapsed.
-- Active downloads and failed saves still show details automatically. Historical statistics are available while their WorkManager result exists; if it has been pruned, the expanded panel reports that statistics are unavailable. Audio files and diagnostic logs are unchanged.
-
-## Version 0.2.5
-
-- Simplified sorting: search relevance and duration ascending/descending; saved library newest/oldest and duration ascending/descending. Removed title, channel and file-size sort modes from the implementation. Removed preferences fall back to the original order; supported preferences remain unchanged.
-- Compact one-row saved-library header containing only track count and total storage, with an adjacent sort icon. Existing playback and download behavior is unchanged.
-
-## Version 0.2.4
-
-- The pinned NewPipeExtractor remains the primary audio resolver. Generic unavailable/client-rejected responses may trigger one local anonymous WEB watch-page resolution. The fallback requires an explicit OK response for the exact video ID and a non-DRM, non-live, separate HTTPS audio format. It never uses account cookies, replaces the selected track, or attempts to bypass private, login, paid, premium, geographic, age or bot restrictions. Public pages without compatible direct audio (including SABR-only responses) still fail gracefully. Uses the JSON parser already required by NewPipe and its existing signature utilities.
-- Exported diagnostics include `audio.webFallback` with an anonymous track hash and outcome: ATTEMPT, RESOLVED, NO_RESPONSE, NOT_PUBLIC, NO_DIRECT_AUDIO or FAILED. RESOLVED means a URL was obtained, not that playback was verified.
-- Search sorting applies within the current page: relevance (default), title ascending/descending, channel, duration ascending/descending. The pinned extractor does not implement a global YouTube sort parameter.
-- Saved library sorting applies to all saved tracks: newest (default), oldest, title, channel, duration and file size. Each list's order is persisted independently. Selecting a track uses the displayed order for its new queue; sorting does not modify an existing playback queue.
-- No new third-party artifacts or Android permissions. The same nanojson revision already used by NewPipe is explicitly added to the extractor's compile classpath. No Room schema changes or deletion of saved audio.
-
-The specific incident video ID `y_WxfQFc414` played in an anonymous browser but was refused by the primary extractor. The fallback is implemented; its live availability for that video has not been verified. Reproduce on a device and export the log if the track still fails.
-
-## Version 0.2.3
-
-- Search page controls are a footer after the last result, with the current page and up to two neighbors in each direction. Direct jumps request missing continuation pages only as needed and stop at the actual last page.
-- Audio saving uses verified 512 KiB HTTP ranges when the stream length is known and at most 128 MiB. The initial block measures throughput and selects 1, 2 or up to 4 concurrent requests. Unsupported or malformed range responses fall back to a checked single-stream transfer.
-- Completed range blocks survive interrupted transfers and retries for the same representation. Cache/parts identity uses a SHA-256 digest; refreshed URLs can reuse data only if the stable media ID, format, revision and length match (otherwise the exact URL identity is used). Temporary parts are evicted after 24 hours or under a 256 MiB budget.
-- Shared Media3 playback disk cache (96 MiB LRU); reuse committed cached byte prefixes without fetching them again. Temporary cache is best-effort and can be evicted by Android. Saved audio remains in the existing permanent library.
-- One active track download at a time; new image requests wait for audio transfer or playback buffering. Cached images remain available. Transient transport failures have bounded retries; HTTP/access refusals retain their explicit diagnostics.
-- Save panel reports mode, parallelism, reused bytes, network bytes, rate and ETA. Network payload rate excludes reused bytes. No new dependency artifacts or permissions.
-
-Actual server throughput and Android cache integration are not yet measured on a phone. An upstream YouTube playability refusal still prevents retrieving an audio URL; faster transfer does not fix that refusal.
-
-## Version 0.2.1
-
-- Five-bar animated playback indicator in the mini-player and on the active track in search/saved lists. Animates only during actual playback while the UI is visible.
-- Covers in both lists, lazy loading, up to four concurrent image requests, 8 MiB encoded-memory cache and 24 MiB HTTP disk cache; saved artwork is stored permanently alongside audio. Missing saved covers are backfilled with bounded WorkManager retries when connected.
-- Search pagination via NewPipe continuation pages, 20 results by default; change to 10/20/30/50 in Settings → Search. Previously fetched metadata is reused. Selecting a result starts the current page as a queue; browsing does not modify an existing queue.
-- No new third-party dependencies, permissions or Room schema changes.
-
-## Version 0.2.0
-
-- Updated Material 3 UI, vector controls, adaptive launcher icon and artwork for the current song.
-- Settings (top-right): dark/light/system theme, optional autosave when playback actually starts (off by default), export and clear diagnostic logs.
-- Download panel: phase, bytes, speed, remaining time, URL resolution, connection and transfer duration; last error diagnostics and completed totals.
-- Shared OkHttp connection pool, throttled progress/notification writes, cached audio URL refresh on rejection. No major dependency upgrades; Media3 OkHttp data-source adapter uses the existing OkHttp 4.12.0 version.
-- Existing Room schema and saved audio remain compatible. Offline artwork is stored separately alongside saved audio; library byte totals continue to count audio files only.
-
-On failure, open Settings → Diagnostics → Export logs, choose a local destination, and send the TXT file to the developer. Diagnostics omit track titles, search queries, signed URLs, cookies and exception message strings. Stack frames, HTTP status, anonymous job correlation, app version, device model and Android SDK are included. No automatic upload.
-
-## Run on a phone (macOS/Linux)
-
-Enable developer options and USB debugging, connect the phone by USB and accept the authorization prompt.
-
-```sh
+```bash
 git clone https://github.com/Trelamid/MusicHub.git
 cd MusicHub
 make plan
+make run
+```
+
+Для закрытого репозитория требуется доступ к GitHub. Если копия уже есть, выполните `git pull --ff-only` и `make run`.
+
+`make run` подготавливает инструменты, запускает JVM-тесты, собирает debug APK, устанавливает его на подключённый телефон и открывает MusicHub.
+
+Если всё необходимое уже скачано:
+
+```bash
 make run OFFLINE=1
 ```
 
-If the offline build reports missing components, run `make run` with internet access. On macOS (Intel/Apple silicon) and Linux x86-64, the bootstrap reuses JDK 17 and SDK packages from existing installations, including Unity Android Build Support and Android Studio, before downloading anything. It also checks Homebrew Java/Gradle and the Gradle 8.13 distribution cache (bin or all). A complete Unity SDK can be reused directly; missing packages from a partial Unity SDK are copied into the selected SDK without modifying the donor. Only missing SDK packages are requested from sdkmanager. Initial downloads are checksum-verified where the bootstrap downloads archives itself.
+## Сборка
 
-`make plan` performs local inspection only; it shows paths, missing packages and whether a Gradle dependency cache exists. The exact missing Maven artifacts and download size cannot be determined just from the presence of that cache. `OFFLINE=1` rejects missing bootstrap components, bypasses the downloading Wrapper and disables Gradle dependency resolution over the network and automatic SDK/JDK provisioning. It also disables the optional live extraction test. It is not a network sandbox for arbitrary third-party build scripts.
+### Требования
 
-Requires Make, Bash, curl, unzip, tar and Python 3 for bootstrap (Python also detects the exact cached Gradle distribution). Accept Android SDK license prompts when asked. No Android Studio, NDK, emulator or system images are downloaded by this script.
-
-If you have already reviewed and accepted the Android SDK licenses, you may run `make run ACCEPT_ANDROID_LICENSES=1`. Select a particular authorized phone with `make run ANDROID_SERIAL=SERIAL`.
-
-| Command | Purpose |
+| Компонент | Версия |
 | --- | --- |
-| `make plan` | Inspect locally installed components and missing packages; no downloads |
-| `make` / `make run` | Bootstrap, test, assemble, install and launch on the device |
-| `make run OFFLINE=1` | Build and deploy only with existing SDK, JDK and Gradle dependencies |
-| `make install APK=/path/to/music.apk` | Install and launch an existing APK using ADB only; no build or downloads |
-| `make setup` | Install toolchain and initialize Gradle |
-| `make build` | Build debug APK |
-| `make test` | JVM tests |
-| `make check` | JVM tests, Android lint, debug APK |
-| `make tools-test` | Bootstrap and deployment tests with fake tools |
-| `make device-test` | Android instrumented tests on an authorized connected device |
-| `make live-test MUSICHUB_LIVE_QUERY="your query"` | Opt-in live YouTube search and audio metadata check |
+| JDK | 17 |
+| Gradle | 8.13 |
+| Android Gradle Plugin | 8.13.2 |
+| Kotlin / KSP | 2.3.21 / 2.3.15 |
+| Android SDK | compile SDK 36.1, target SDK 36 |
+| SDK Build Tools | 35.0.0 |
+| Минимальный Android | 8.0 (API 26) |
 
-Use `ANDROID_HOME` to select an existing SDK; a conflicting `local.properties` SDK path is rejected for builds. Set `JAVA_HOME`, `GRADLE_HOME`, `UNITY_EDITOR_ROOT`, `UNITY_ANDROID_PLAYER`, or `ANDROID_STUDIO_HOME` to point to a nonstandard installation. The existing APK installer can use `ADB=/path/to/adb` or ADB on PATH, without a complete SDK. Linux ARM requires a compatible preinstalled Android SDK. The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+Для автоматической настройки нужны Make, Bash, Python 3, curl, unzip и tar. Поддерживаются macOS Intel/Apple Silicon и Linux x86-64; для Linux ARM требуется совместимый установленный SDK. Скрипт использует существующие компоненты Android Studio, Unity Android Build Support и локальные кэши. Android Studio, NDK, эмулятор и образы системы устанавливать не требуется.
 
-Device tests use generated silent WAV fixtures, not downloaded songs. They temporarily replace the playback queue, restore the previous queue in paused state and remove their own temporary saved tracks. Run on a development/test phone. For actual memory/energy analysis after playback, use Android Studio Profiler and Battery Historian or `adb shell dumpsys meminfo com.musichub` and `adb shell dumpsys batterystats --charged com.musichub`.
+### Debug APK
 
-## Modules
+```bash
+make build
+```
 
-- `core`: pure Kotlin track models, source validation, transfer and formatting.
-- `extractor`: NewPipeExtractor and direct HTTPS audio selection.
-- `app`: Compose UI, playback service, local library and background downloads.
+Результат: `app/build/outputs/apk/debug/app-debug.apk`. Файл подписан отладочным ключом и подходит для локального тестирования и передачи на другое устройство.
 
-Use content you are authorized to download. Review NewPipeExtractor's GPL-3.0 license and YouTube's applicable terms before distribution.
+```bash
+make install APK=app/build/outputs/apk/debug/app-debug.apk
+```
 
-No GitHub Actions workflows are configured. See [RELEASE_READINESS.md](RELEASE_READINESS.md) for verified and pending checks.
+На macOS открыть папку с APK: `open app/build/outputs/apk/debug`.
+
+### Команды разработчика
+
+| Команда | Назначение |
+| --- | --- |
+| `make plan` | Проверка JDK, SDK, Gradle и наличия кэшей без скачивания |
+| `make setup` | Подготовка инструментов и проверка версии Gradle |
+| `make build` | Сборка debug APK |
+| `make run` | Тесты, сборка, установка и запуск |
+| `make install APK=/path/to/app.apk` | Установка готового APK и запуск через ADB без сборки |
+| `make test` | JVM-тесты |
+| `make check` | JVM-тесты, Android Lint и debug-сборка |
+| `make tools-test` | Тесты скрипта установки и сборки |
+| `make device-test` | Инструментальные тесты на подключённом устройстве |
+| `make live-test MUSICHUB_LIVE_QUERY="test query"` | Проверка реального поиска и метаданных аудио с доступом к сети |
+
+<details>
+<summary><strong>Настройка инструментов и офлайн-режима</strong></summary>
+
+- `OFFLINE=1` использует только доступные SDK, JDK, Gradle и зависимости; при отсутствии компонентов завершает работу с ошибкой. Это не сетевой sandbox для сторонних скриптов.
+- Если компонентов не хватает, выполните сборку с интернетом. Точный объём недостающих Maven-зависимостей заранее не определяется.
+- `ANDROID_HOME`, `JAVA_HOME`, `GRADLE_HOME`, `UNITY_EDITOR_ROOT`, `UNITY_ANDROID_PLAYER`, `ANDROID_STUDIO_HOME` позволяют указать существующие инструменты.
+- Путь SDK в `local.properties` должен совпадать с явно заданным `ANDROID_HOME`.
+- Если лицензии Android SDK уже прочитаны и приняты, можно использовать `make run ACCEPT_ANDROID_LICENSES=1`.
+- Выбор телефона: `make run ANDROID_SERIAL=SERIAL`. Для установки готового APK можно указать `ADB=/path/to/adb` без полного SDK.
+- При использовании Gradle напрямую укажите JDK 17 и Android SDK из вывода `make plan`. В Windows с настроенными JDK/SDK можно использовать `gradlew.bat :app:assembleDebug`; Make-скрипт рассчитан на macOS/Linux.
+
+</details>
+
+## Релиз для RuStore
+
+Для публикации нужен APK, подписанный постоянным релизным ключом. Текущая версия: **0.2.11**, `versionCode = 16`, пакет `com.musichub`.
+
+```bash
+make setup
+make plan
+# Настройте JAVA_HOME и ANDROID_HOME по выводу make plan.
+./gradlew :app:assembleRelease
+```
+
+Сборка создаёт неподписанный APK: `app/build/outputs/apk/release/app-release-unsigned.apk`.
+
+**[Полная инструкция: ключ, сборка, подпись APK и публикация в RuStore →](docs/RELEASE.md)**
+
+> Не публикуйте debug APK вместо релизного. Для обновлений используйте прежний ключ подписи и увеличивайте `versionCode`. Удаление debug-версии перед установкой APK с другим сертификатом удалит локальную медиатеку и настройки.
+
+## Архитектура
+
+```mermaid
+flowchart TD
+    UI["Jetpack Compose · Material 3"] --> VM["ViewModel / MediaController"]
+    VM --> PS["Media3 · PlaybackService"]
+    VM --> DL["WorkManager · Downloads"]
+    VM --> EX["Extractor · YouTube"]
+    PS --> LIB["Room · Local audio"]
+    PS --> EX
+    DL --> EX
+    DL --> LIB
+    EX --> HTTP["OkHttp · HTTPS audio"]
+    VM --> DS["DataStore · Settings / playback state"]
+```
+
+| Модуль | Ответственность |
+| --- | --- |
+| [app](app/) | Compose, Media3, сервис воспроизведения, Room, WorkManager, DataStore, диагностика |
+| [core](core/) | Kotlin-модели, очередь, сортировка, пагинация, расчёты и передача аудио |
+| [extractor](extractor/) | NewPipeExtractor v0.27.1, выбор аудиопотока и проверяемое резервное извлечение публичного аудио |
+| [scripts](scripts/) | Подготовка окружения, сборка и установка на устройство |
+
+Загрузка поддерживает адаптивные HTTP Range-запросы и повторное использование проверенных блоков. До четырёх запросов на один трек, одна активная загрузка трека. Кэш воспроизведения ограничен 96 МиБ; постоянные сохранения хранятся отдельно. Скачивание защищённых или недоступных потоков не гарантируется.
+
+## Диагностика и тестирование
+
+При ошибке откройте **Настройки → Экспортировать логи**, сохраните TXT и приложите его к сообщению разработчику. Логи хранятся локально, до 5 МБ, и не отправляются автоматически. В них исключены названия треков, запросы поиска, cookies, подписанные URL и тексты исключений.
+
+```bash
+make check
+make tools-test
+make device-test
+```
+
+Инструментальные тесты используют сгенерированные WAV-файлы, временно меняют очередь и восстанавливают её в приостановленном состоянии. Запускайте их на тестовом устройстве.
+
+Для проверки памяти и батареи:
+
+```bash
+adb shell dumpsys meminfo com.musichub
+adb shell dumpsys batterystats --charged com.musichub
+```
+
+Результаты проверок и ограничения текущей версии: [RELEASE_READINESS.md](RELEASE_READINESS.md). GitHub Actions не настроены. Полная сборка и приёмка на Android должны быть выполнены перед публикацией.
+
+## Документация
+
+- [История изменений](CHANGELOG.md)
+- [Техническое задание и согласованные дополнения](REQUIREMENTS.md)
+- [Готовность релиза и проверенные сценарии](RELEASE_READINESS.md)
+- [Сборка и подпись релиза для RuStore](docs/RELEASE.md)
+
+## Распространение
+
+Используйте только контент, который разрешено воспроизводить и сохранять. Перед распространением проверьте применимые условия YouTube, авторские права, требования магазина и обязательства по лицензии [NewPipeExtractor (GPL-3.0)](https://github.com/TeamNewPipe/NewPipeExtractor). Доступность приложения в RuStore и прохождение модерации не заявляются.
+
+<div align="center">
+  <sub>MusicHub · Android · Kotlin · Jetpack Compose</sub>
+</div>
