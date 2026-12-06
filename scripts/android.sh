@@ -343,6 +343,10 @@ prepare_sdk
 case "$target" in
     setup) run_gradle --version ;;
     build) run_gradle :app:assembleDebug ;;
+    release)
+        source scripts/release.sh
+        build_release
+        ;;
     test) run_gradle :core:test :extractor:test :app:testDebugUnitTest ;;
     check) run_gradle :core:test :extractor:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug ;;
     run)

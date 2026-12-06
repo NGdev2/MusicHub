@@ -2,6 +2,12 @@
 
 Status: SAVED TRACK BUFFERING INDICATOR REMOVED / LOCAL REGRESSIONS VERIFIED / ANDROID UI ACCEPTANCE PENDING.
 
+## Release tooling update (v0.2.11, app version unchanged)
+
+- Added `make release`: existing toolchain setup, JVM tests, release unit tests, release lint, assembly, alignment, signing with an existing local keystore, signature/alignment verification and verified output replacement. Passwords are interactive. No automatic key generation, installation, or publishing.
+- 12/12 new simulated release helper tests executed locally with Python unittest; Bash syntax check passed. Exact tested blobs: d07d0f5b8c5340bd8137a1fe06a7f823915314f4 and e28634df26bc304226af3768ad9a24ec15c39884. Tests used fake Gradle/signing tools, not a real APK or key. The previous JVM and installer test counts below are historical; not rerun for this tooling update.
+- Added release notes and GitHub draft instructions. At preparation time GitHub had no releases. No Android SDK or signing key available here; actual signed APK, release-build checks, device acceptance and publication remain pending.
+
 ## v0.2.11 checks
 
 - Saved tracks never compose the playback-buffering indicator. The initial unknown library state is distinguished from an empty loaded library, avoiding an incorrect online indicator before Room emits its first result. Online tracks keep the cancellable 350 ms delay. Errors, playback state, seek commands and download statistics remain unchanged.

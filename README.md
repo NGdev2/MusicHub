@@ -97,6 +97,7 @@ make install APK=app/build/outputs/apk/debug/app-debug.apk
 | `make plan` | Проверка JDK, SDK, Gradle и наличия кэшей без скачивания |
 | `make setup` | Подготовка инструментов и проверка версии Gradle |
 | `make build` | Сборка debug APK |
+| `make release` | Тесты, release-сборка, подпись постоянным ключом и проверка APK |
 | `make run` | Тесты, сборка, установка и запуск |
 | `make install APK=/path/to/app.apk` | Установка готового APK и запуск через ADB без сборки |
 | `make test` | JVM-тесты |
@@ -123,13 +124,10 @@ make install APK=app/build/outputs/apk/debug/app-debug.apk
 Для публикации нужен APK, подписанный постоянным релизным ключом. Текущая версия: **0.2.11**, `versionCode = 16`, пакет `com.musichub`.
 
 ```bash
-make setup
-make plan
-# Настройте JAVA_HOME и ANDROID_HOME по выводу make plan.
-./gradlew :app:assembleRelease
+make release
 ```
 
-Сборка создаёт неподписанный APK: `app/build/outputs/apk/release/app-release-unsigned.apk`.
+При наличии ключа `~/MusicHub-release.jks` (alias `musichub`) команда автоматически собирает и проверяет подписанный APK. Результат: `app/build/outputs/signed/MusicHub-v0.2.11.apk`. Если ключ ещё не создан, сначала выполните шаг создания ключа из инструкции. Для сборки из локального кэша используйте `make release OFFLINE=1`.
 
 **[Полная инструкция: ключ, сборка, подпись APK и публикация в RuStore →](docs/RELEASE.md)**
 
