@@ -9,10 +9,20 @@
     <img src="https://img.shields.io/badge/Kotlin-2.3.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin">
     <img src="https://img.shields.io/badge/Jetpack-Compose-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose">
   </p>
-  <p><a href="#установка">Установка</a> · <a href="#сборка">Сборка</a> · <a href="#релиз-для-rustore">Релиз для RuStore</a> · <a href="#архитектура">Архитектура</a> · <a href="CHANGELOG.md">Что нового</a></p>
+  <p><a href="#галерея">Галерея</a> · <a href="#установка">Установка</a> · <a href="#сборка">Сборка</a> · <a href="#релиз-для-rustore">Релиз для RuStore</a> · <a href="#архитектура">Архитектура</a> · <a href="CHANGELOG.md">Что нового</a></p>
 </div>
 
 ---
+
+## Галерея
+
+<p align="center">
+  <img src="docs/images/search.webp" width="240" alt="Быстрый поиск музыки в MusicHub">
+  <img src="docs/images/player.webp" width="240" alt="Удобный аудиоплеер MusicHub">
+  <img src="docs/images/library.webp" width="240" alt="Офлайн-медиатека MusicHub">
+</p>
+
+<p align="center"><sub>Промоматериалы, подготовленные для RuStore на основе экранов MusicHub. Внешний вид отдельных элементов в актуальной сборке может отличаться.</sub></p>
 
 ## Возможности
 
@@ -31,7 +41,7 @@ MusicHub извлекает аудио на устройстве: собстве
 
 ### Из готового APK
 
-Если установочный файл опубликован, он будет доступен в разделе [Releases](../../releases). В противном случае соберите APK по инструкции ниже.
+Подписанный установочный APK версии 0.2.11 подготовлен. После публикации его можно будет получить в разделе [Releases](../../releases). Сведения о проверенном файле: [описание релиза](docs/RELEASE_NOTES.md) и [SHA-256](docs/releases/v0.2.11.sha256). До появления файла в Releases используйте предоставленный разработчиком APK либо соберите его по инструкции ниже.
 
 1. Передайте APK на Android-устройство (Android 8.0 или новее).
 2. Откройте файл и разрешите установку из используемого источника, если Android запросит это.

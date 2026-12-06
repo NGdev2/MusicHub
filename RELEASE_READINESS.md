@@ -2,6 +2,14 @@
 
 Status: SAVED TRACK BUFFERING INDICATOR REMOVED / LOCAL REGRESSIONS VERIFIED / ANDROID UI ACCEPTANCE PENDING.
 
+## Supplied signed APK — v0.2.11
+
+- Received developer-supplied APK named MusicHub-v0.2.10.apk. Parsed binary AndroidManifest directly: com.musichub, versionName 0.2.11, versionCode 16, minSdk 26, targetSdk 36. Correct distribution filename: MusicHub-v0.2.11.apk. Renaming does not change contents or signatures.
+- Size: 14,095,050 bytes. SHA-256: 5d2a68d09b638ab21132db2a5a64381667cb25a5007852afac51e3fc5b4f1e6b. All 291 ZIP entries passed CRC validation.
+- JAR v1 verification with jarsigner returned "jar verified" (normal self-signed certificate/JAR-stream warnings). Independently verified RSA-2048 SHA-256 PKCS#1 signatures and recomputed chunked content digests for both APK Signing Block v2 and v3. Certificate/public key consistency checked. No Android apksigner available; this is a targeted offline verification, not the complete official verifier or a device test.
+- All eight uncompressed native libraries across arm64-v8a, armeabi-v7a, x86 and x86_64 have 16 KiB-aligned ZIP data offsets and ELF PT_LOAD alignment of 16 KiB.
+- Added three supplied RuStore promotional designs to README (web-optimized copies, 750 × 1333 each); release notes and exact APK checksum recorded. App code and version unchanged. No new APK compilation, Android acceptance or regression tests performed in this documentation update. The APK's exact source Git commit remains unverified. GitHub Release and RuStore publication pending.
+
 ## Release tooling update (v0.2.11, app version unchanged)
 
 - Added `make release`: existing toolchain setup, JVM tests, release unit tests, release lint, assembly, alignment, signing with an existing local keystore, signature/alignment verification and verified output replacement. Passwords are interactive. No automatic key generation, installation, or publishing.

@@ -116,7 +116,9 @@ make install APK=app/build/outputs/signed/MusicHub-v0.2.11.apk
 
 ## 6. GitHub Release
 
-После проверки подписанного APK создайте релиз в [GitHub Releases](https://github.com/Trelamid/MusicHub/releases/new). Выберите тег `v0.2.11`, укажите commit, из которого собран APK, название `MusicHub v0.2.11`, добавьте содержимое [RELEASE_NOTES.md](RELEASE_NOTES.md) и прикрепите проверенный APK. Сначала сохраните черновик.
+Предоставленный разработчиком APK с именем `MusicHub-v0.2.10.apk` фактически имеет versionName 0.2.11 и versionCode 16. Для публикации переименуйте его в `MusicHub-v0.2.11.apk` без изменения содержимого и сверьте [SHA-256](releases/v0.2.11.sha256).
+
+После проверки подписанного APK создайте релиз в [GitHub Releases](https://github.com/Trelamid/MusicHub/releases/new). Выберите тег `v0.2.11`, укажите commit, из которого собран APK, название `MusicHub v0.2.11`, добавьте содержимое [RELEASE_NOTES.md](RELEASE_NOTES.md) и прикрепите проверенный APK. Сначала сохраните черновик. Не считайте совпадение номера версии доказательством точного исходного commit.
 
 Альтернативно, при наличии установленного и авторизованного GitHub CLI (`gh auth login`), из чистой рабочей копии с тем же commit, из которого собран APK:
 
